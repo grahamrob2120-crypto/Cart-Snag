@@ -6,7 +6,7 @@ export function parseWalmart(html,q){
  if(!Array.isArray(stacks))return [];
  const result=new Map();
  for(const stack of stacks)for(const item of stack.items||[]){
-   const name=item?.name,path=item?.canonicalUrl;
+   const name=item?.name,path=typeof item?.canonicalUrl==='string'?item.canonicalUrl.split(/[?#]/)[0]:'';
    if(item?.sellerType!=='INTERNAL'||item.isSponsoredFlag===true||item.isSponsoredFlag==='true'||typeof name!=='string'||name.length>240||
      typeof path!=='string'||!/^\/en\/ip\/[^?#]+\/[\w-]+$/.test(path))continue;
    if(!q.toLowerCase().split(/\s+/).every(w=>name.toLowerCase().includes(w.replace(/s$/,''))))continue;

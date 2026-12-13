@@ -32,7 +32,7 @@ test('whole-store search includes pantry and non-food products outside featured 
  }
 });
 test('national catalog cannot introduce default-store prices or sponsored links',()=>{
- const item={sellerType:'INTERNAL',name:'Pasta',canonicalUrl:'/en/ip/Pasta/123',priceInfo:{linePrice:'$2.99'}};
+ const item={sellerType:'INTERNAL',name:'Pasta',canonicalUrl:'/en/ip/Pasta/123?classType=REGULAR',priceInfo:{linePrice:'$2.99'}};
  const items=[item,{...item,canonicalUrl:'/en/ip/Pasta/987',isSponsoredFlag:true},{...item,canonicalUrl:'https://invalid.example'}];
  const data={props:{pageProps:{initialData:{searchResult:{itemStacks:[{items}]}}}}};
  assert.deepEqual(parseWalmart('<script id="__NEXT_DATA__">'+JSON.stringify(data)+'</script>','pasta'),[{name:'Pasta',url:'https://www.walmart.ca/en/ip/Pasta/123'}]);
