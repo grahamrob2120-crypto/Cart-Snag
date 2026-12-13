@@ -23,9 +23,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     userId = user.id;
     const membershipUrl = new URL('/rest/v1/cart_snag_subscriptions', url);
-    membershipUrl.searchParams.set('select', 'status,current_period_end');
+    membershipUrl.searchParams.set('select', 'status,current_period_end,environment');
     membershipUrl.searchParams.set('user_id', 'eq.' + userId);
     membershipUrl.searchParams.set('status', 'eq.active');
+    membershipUrl.searchParams.set('environment','eq.live');
+    membershipUrl.searchParams.set('current_period_end','gt.'+new Date().toISOString());
     membershipUrl.searchParams.set('limit', '1');
     const membership = await fetch(membershipUrl, {
       headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey },
@@ -35,8 +37,8 @@ export async function GET(request: NextRequest) {
     const records: unknown = await membership.json();
     if (!Array.isArray(records)) return NextResponse.json({ error: 'Membership verification unavailable' }, { status: 503 });
     const entitled = records.some((record: unknown) => {
-      if (!('status' in (record as object)) || (record as { status?: unknown }).status !== 'active') return false;
-      if (!record || typeof record !== 'object' || !('current_period_end' in record)) return false;
+      if (!record || typeof record !== 'object' || !('environment' in record) || record.environment !== 'live' ||
+          !('status' in record) || record.status !== 'active' || !('current_period_end' in record)) return false;
       const end = record.current_period_end;
       return typeof end === 'string' && Number.isFinite(Date.parse(end)) && Date.parse(end) > Date.now();
     });
@@ -50,11 +52,28 @@ export async function GET(request: NextRequest) {
   const store = (request.nextUrl.searchParams.get('store') ?? '').trim();
   if (store.length > 120 || /[\u0000-\u001f\u007f]/.test(store)) return NextResponse.json({ error: 'Invalid store location' }, { status: 400 });
   if (search.length > 80 || /[\u0000-\u001f\u007f]/.test(search)) return NextResponse.json({ error: 'Invalid product search' }, { status: 400 });
-  if (!isFoodGroup(group) || (country !== 'CA' && country !== 'US')) return NextResponse.json({ error: 'Invalid search filters' }, { status: 400 });
+  if ((group !== 'all' && !isFoodGroup(group)) || (country !== 'CA' && country !== 'US')) return NextResponse.json({ error: 'Invalid search filters' }, { status: 400 });
   try {
     const now = Date.now();
     const recent = new Date(now - 24 * 60 * 60 * 1000).toISOString();
-    const params = new URLSearchParams({ verified_at: 'gte.' + recent, select: 'id,retailer,store_location,product_name,food_group,currency,price_minor,unit_quantity,unit_label,source_url,verified_at,expires_at', country: 'eq.' + country, food_group: 'eq.' + group, expires_at: 'gt.' + new Date().toISOString(), order: 'price_minor.asc', limit: '50' });
+    const params = new URLSearchParams({ verified_at: 'gte.' + recent, availability:'eq.verified',currency:country==='CA'?'eq.CAD':'eq.USD',price_minor:'gt.0',select: 'id,country,availability,store_latitude,store_longitude,retailer,store_location,product_name,food_group,currency,price_minor,unit_quantity,unit_label,source_url,verified_at,expires_at', country: 'eq.' + country, expires_at: 'gt.' + new Date().toISOString(), order: request.nextUrl.searchParams.get('sort')==='recent'?'verified_at.desc,id.asc':'price_minor.asc,id.asc', limit: '500' });
+    params.append('verified_at','lte.'+new Date(now).toISOString());
+    if(group!=='all') params.set('food_group','eq.'+group);
+    const coords=request.headers.get('x-shopping-area');
+    let near: ((a:unknown,b:unknown)=>boolean)|undefined;
+    if(coords!==null){
+      if(!/^-?\d{1,2}\.\d{2},-?\d{1,3}\.\d{2}$/.test(coords))return NextResponse.json({error:'Invalid location'},{status:400});
+      const [lat,lon]=coords.split(',').map(Number);
+      if(Math.abs(lat)>90||Math.abs(lon)>180)return NextResponse.json({error:'Invalid location'},{status:400});
+      const r=Math.PI/180,width=.24/Math.max(.001,Math.cos((Math.abs(lat)+.24)*r));
+      params.append('store_latitude','gte.'+(lat-.24));params.append('store_latitude','lte.'+(lat+.24));
+      if(Math.abs(lon)+width<180){
+        params.append('store_longitude','gte.'+(lon-width));params.append('store_longitude','lte.'+(lon+width));
+      }
+      near=(a,b)=>typeof a==='number'&&typeof b==='number'&&Math.abs(a)<=90&&Math.abs(b)<=180&&
+        Math.sin((lat-a)*r/2)**2+Math.cos(lat*r)*Math.cos(a*r)*Math.sin((lon-b)*r/2)**2<=Math.sin(25/12742)**2;
+    }
+    if(!near&&!store)return NextResponse.json({error:'Choose a city or enable nearby search'},{status:400});
     const safeSearch = search.replace(/[*,().%_\\]/g, '').trim();
     const safeStore = store.replace(/[*,().%_\\]/g, '').trim();
     if (store && !safeStore) return NextResponse.json({ error: 'Enter a valid store location' }, { status: 400 });
@@ -73,11 +92,11 @@ export async function GET(request: NextRequest) {
       const expiry = typeof row.expires_at === 'string' ? Date.parse(row.expires_at) : NaN;
       let validSource = false;
       try { const parsed = new URL(source); validSource = parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password; } catch { /* invalid source */ }
-      return validSource && Number.isFinite(expiry) && expiry > now && Number.isFinite(verified) && verified >= now - 86400000 && verified <= now &&
-        typeof row.price_minor === 'number' && Number.isSafeInteger(row.price_minor) && row.price_minor >= 0 &&
-        row.food_group === group && row.currency === (country === 'CA' ? 'CAD' : 'USD') &&
+      return row.country===country && row.availability==='verified' && (!near||near(row.store_latitude,row.store_longitude)) && validSource && Number.isFinite(expiry) && expiry > now && Number.isFinite(verified) && verified >= now - 86400000 && verified <= now &&
+        typeof row.price_minor === 'number' && Number.isSafeInteger(row.price_minor) && row.price_minor > 0 &&
+        isFoodGroup(row.food_group) && (group==='all'||row.food_group === group) && row.currency === (country === 'CA' ? 'CAD' : 'USD') &&
         typeof row.unit_quantity === 'number' && Number.isFinite(row.unit_quantity) && row.unit_quantity > 0;
     });
-    return NextResponse.json({ offers, message: offers.length ? undefined : 'Unavailable at this time' }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ offers:offers.slice(0,50).map(({store_latitude,store_longitude,...item})=>item), message: offers.length ? undefined : 'Unavailable at this time' }, { headers: { 'Cache-Control': 'no-store' } });
   } catch { return NextResponse.json({ error: 'Offers unavailable', offers: [] }, { status: 503 }); }
 }
