@@ -4,10 +4,17 @@ Deno.serve(async req=>{
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(req.headers.get('x-billing-key')||''));
  if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!=='c1dd0e93d883a6ec4a4928fe0826aafae2d65cfca0fbf5fdbb62019f0df56d12')return new Response(null,{status:403});
  const {app,user,id,plan,interval,status,end}=await req.json();
- if(!['meet','cart'].includes(app)||!/^I-[A-Z0-9]+$/.test(id)||!/^P-[A-Z0-9]+$/.test(plan)||!['pending','active','cancelled','expired','suspended'].includes(status))return new Response(null,{status:400});
+ if(!['meet','cart'].includes(app)||!(/^[a-f0-9-]{36}$/i.test(user)))return new Response(null,{status:400});
+ if(status!=='lookup'&&(!/^I-[A-Z0-9]+$/.test(id)||!/^P-[A-Z0-9]+$/.test(plan)||!['pending','active','cancelled','expired','suspended'].includes(status)))return new Response(null,{status:400});
  const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
  const table=app==='meet'?'dating_billing':'cart_snag_subscriptions';
  const reject=()=>new Response(null,{status:409});
+ if(status==='lookup'){
+   let query=db.from(table).select('paypal_subscription_id,status').eq('user_id',user);
+   if(app==='cart')query=query.eq('environment','live');
+   const {data,error}=await query.maybeSingle();
+   return error?reject():Response.json({ok:true,existing:data});
+ }
  if(status==='pending'){
    if(app==='meet'){
      const {data}=await db.from('dating_members').select('user_id').eq('user_id',user).maybeSingle();

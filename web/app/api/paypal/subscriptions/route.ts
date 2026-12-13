@@ -29,9 +29,12 @@ export async function POST(request:Request){
   const details=await api('/v1/billing/plans/'+encodeURIComponent(plan));
   if(details.id!==plan||!matches(details,item))return reply('Membership terms unavailable',503);
   const origin=meet?'https://grahamrob2120-crypto.github.io/Meet-market/':'https://cart-snag-preview.vercel.app/membership/';
-  const sub=await api('/v1/billing/subscriptions',{plan_id:plan,custom_id:user,
+  const existing=await record(item,user,'','lookup');
+  if(existing&&(existing.status!=='pending'||!/^I-[A-Z0-9]+$/.test(existing.paypal_subscription_id)))return reply('An existing membership requires review',409);
+  const sub=existing?await api('/v1/billing/subscriptions/'+existing.paypal_subscription_id):await api('/v1/billing/subscriptions',{plan_id:plan,custom_id:user,
    application_context:{brand_name:item[1],user_action:'SUBSCRIBE_NOW',shipping_preference:'NO_SHIPPING',
      return_url:origin+(meet?'?payment=return':'return'),cancel_url:origin+(meet?'?payment=cancel':'cancel')}},crypto.randomUUID());
+  if(existing&&(sub.custom_id!==user||sub.plan_id!==plan||sub.status!=='APPROVAL_PENDING'))return reply('Check your existing membership before retrying',409);
   const approval=new URL(sub.links.find((x:any)=>x.rel==='approve').href);
   if(approval.origin!=='https://www.paypal.com'||!/^I-[A-Z0-9]+$/.test(sub.id))return reply('Invalid approval',502);
   await record(item,user,sub.id,'pending');

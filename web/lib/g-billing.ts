@@ -38,5 +38,8 @@ export async function record(item:typeof catalog[number],user:string,id:string,s
     body:JSON.stringify({app:item[1]==='Meet Market'?'meet':'cart',user,id,status,end,
       plan:process.env[item[0]],interval:item[4]==='YEAR'?'annual':'monthly'})
   });
-  if(!response.ok||!(await response.json()).ok) throw Error('record');
+  if(!response.ok)throw Error('record');
+  const result=await response.json();
+  if(!result.ok)throw Error('record');
+  return result.existing;
 }
