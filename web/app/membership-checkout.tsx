@@ -7,6 +7,7 @@ type Config = { url: string; anonKey: string; checkoutEnabled: boolean };
 type Session = { access_token: string };
 export default function MembershipCheckout() {
   const [country, setCountry] = useState<Country>('CA');
+  const [annual,setAnnual] = useState(false);
   const [config, setConfig] = useState<Config | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,7 +75,7 @@ export default function MembershipCheckout() {
       const response = await fetch('/api/paypal/subscriptions', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ country }),
+        body: JSON.stringify({ country, interval: annual ? 'annual' : 'monthly' }),
       });
       const result: { approveUrl?: string; error?: string } = await response.json();
       if (!response.ok || !result.approveUrl) throw Error(result.error || 'Checkout unavailable');
@@ -85,9 +86,10 @@ export default function MembershipCheckout() {
   }
   return <div className="mx-auto mt-5 max-w-xl rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 text-left">
     <label className="block text-sm font-bold text-[#ffe28b]" htmlFor="membership-country">Membership country</label>
-    <select id="membership-country" className="mt-2 w-full rounded-lg bg-white p-3 text-[#07194c]" value={country} onChange={e => setCountry(e.target.value as Country)}>
-      <option value="CA">Canada — $0.99 CAD/month</option><option value="US">United States — $1.19 USD/month</option>
+    <select id="membership-country" className="mt-2 w-full rounded-lg bg-white p-3 text-[#07194c]" value={country} onChange={e => {setCountry(e.target.value as Country);setAnnual(false)}}>
+      <option value="CA">Canada — CAD</option><option value="US">United States — $1.19 USD/month</option>
     </select>
+    {country==='CA' && <label className="mt-3 block">Billing frequency<select className="mt-2 block w-full rounded-lg bg-white p-3 text-[#07194c]" value={annual?'annual':'monthly'} onChange={e=>setAnnual(e.target.value==='annual')}><option value="monthly">$0.99 CAD per month</option><option value="annual">$10.99 CAD per year</option></select></label>}
     {!session && <form className="mt-4 grid gap-3" onSubmit={e => { e.preventDefault(); void authenticate('signin'); }}>
       <label className="text-sm" htmlFor="membership-email">Email</label>
       <input id="membership-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} className="rounded-lg bg-white p-3 text-[#07194c]" />
@@ -98,6 +100,6 @@ export default function MembershipCheckout() {
     </form>}
     {session && <button type="button" disabled={busy} onClick={() => void signOut()} className="mt-3 text-sm underline">Sign out</button>}
     <button type="button" disabled={!session || !config?.checkoutEnabled || busy} onClick={() => void checkout()} className="mt-5 block w-full rounded-full bg-gradient-to-b from-[#fff1a4] to-[#d89d10] px-8 py-3 font-black text-[#07194c] disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Working…' : config?.checkoutEnabled ? 'Continue to PayPal' : 'PayPal checkout — activation pending'}</button>
-    <p role="status" aria-live="polite" className="mt-3 text-sm text-[#ffe28b]">{message || (!config?.checkoutEnabled ? 'Payments are disabled until secure billing verification is complete. No payment will be collected.' : 'PayPal will confirm your recurring monthly charge before approval.')}</p>
+    <p role="status" aria-live="polite" className="mt-3 text-sm text-[#ffe28b]">{message || (!config?.checkoutEnabled ? 'Payments are disabled until secure billing verification is complete. No payment will be collected.' : 'PayPal will confirm your recurring charge before approval.')}</p>
   </div>;
 }

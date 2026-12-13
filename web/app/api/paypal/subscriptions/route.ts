@@ -63,15 +63,20 @@ export async function POST(request: NextRequest) {
   }
 
   let country: Country;
+  let annual = false;
   try {
     const body: unknown = await request.json();
     if (!body || typeof body !== 'object' || !('country' in body) || (body.country !== 'CA' && body.country !== 'US')) return error('Country must be CA or US', 400);
     country = body.country;
+    if ('interval' in body && body.interval !== 'monthly' && body.interval !== 'annual') return error('Invalid billing interval',400);
+    annual = 'interval' in body && body.interval === 'annual';
+    if (annual && country !== 'CA') return error('Annual billing unavailable for this country',400);
   } catch {
     return error('Invalid request body', 400);
   }
 
-  const planId = process.env[plans[country].planEnv];
+  const plan = annual ? {planEnv:'PAYPAL_PLAN_ID_CA_ANNUAL',currency:'CAD',amount:'10.99'} : plans[country];
+  const planId = process.env[plan.planEnv];
   if (!planId) return error('Subscription plan is not configured', 503);
   const origin = process.env.PUBLIC_APP_ORIGIN;
   if (!origin) return error('Checkout return origin is not configured', 503);
@@ -100,6 +105,19 @@ export async function POST(request: NextRequest) {
     if (existing.length > 0) return error('An existing membership requires review before another checkout', 409);
     const base = paypalBase();
     const token = await accessToken(base);
+    const check = await fetch(base + '/v1/billing/plans/' + encodeURIComponent(planId), {
+      headers:{Authorization:'Bearer '+token}, cache:'no-store', signal:AbortSignal.timeout(10000)
+    });
+    if (!check.ok) return error('Plan verification unavailable',503);
+    const details = await check.json();
+    const cycle = details.billing_cycles?.[0];
+    const price = cycle?.pricing_scheme?.fixed_price;
+    if (details.id !== planId || details.status !== 'ACTIVE' || details.billing_cycles?.length !== 1 ||
+        cycle?.tenure_type !== 'REGULAR' || cycle.total_cycles !== 0 ||
+        cycle.frequency?.interval_unit !== (annual ? 'YEAR' : 'MONTH') || cycle.frequency?.interval_count !== 1 ||
+        price?.currency_code !== plan.currency || price.value !== plan.amount ||
+        Number(details.payment_preferences?.setup_fee?.value ?? 0) !== 0 || Number(details.taxes?.percentage ?? 0) !== 0)
+      return error('Billing terms do not match the selected membership',503);
     const response = await fetch(base + '/v1/billing/subscriptions', {
       method: 'POST',
       headers: {
@@ -132,7 +150,7 @@ export async function POST(request: NextRequest) {
     const save = await fetch(dbUrl, {
       method: 'POST',
       headers: { ...dbHeaders, Prefer: 'return=minimal' },
-      body: JSON.stringify({ user_id: userId, paypal_subscription_id: data.id, paypal_plan_id: planId, billing_interval: 'monthly', status: 'pending', environment }),
+      body: JSON.stringify({ user_id: userId, paypal_subscription_id: data.id, paypal_plan_id: planId, billing_interval: annual ? 'annual' : 'monthly', status: 'pending', environment }),
       cache: 'no-store',
       signal: AbortSignal.timeout(10000),
     }).catch(() => null);
@@ -145,7 +163,7 @@ export async function POST(request: NextRequest) {
       }).catch(() => undefined);
       return error('Unable to secure membership record; checkout was not started', 503);
     }
-    return NextResponse.json({ subscriptionId: data.id, approveUrl: approveUrl.href, country, currency: plans[country].currency, amount: plans[country].amount }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ subscriptionId: data.id, approveUrl: approveUrl.href, country, currency: plan.currency, amount: plan.amount }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return error('Subscription service is temporarily unavailable', 503);
   }

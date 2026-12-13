@@ -8,8 +8,6 @@ export async function GET(request: NextRequest) {
   const token = request.headers.get('authorization');
   if (!token?.startsWith('Bearer ') || token.length > 4096 || !token.slice(7).trim()) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
   // Validate identity and paid entitlement on the server; a bearer token alone is insufficient.
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) return NextResponse.json({ error: 'Membership verification unavailable' }, { status: 503 });
   let userId: string;
   try {
     const identity = await fetch(new URL('/auth/v1/user', url), {
@@ -30,7 +28,7 @@ export async function GET(request: NextRequest) {
     membershipUrl.searchParams.set('current_period_end','gt.'+new Date().toISOString());
     membershipUrl.searchParams.set('limit', '1');
     const membership = await fetch(membershipUrl, {
-      headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey },
+      headers: { apikey: anonKey, authorization: token },
       cache: 'no-store', signal: AbortSignal.timeout(10000),
     });
     if (!membership.ok) return NextResponse.json({ error: 'Membership verification unavailable' }, { status: 503 });
