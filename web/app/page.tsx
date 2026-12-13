@@ -1,3 +1,4 @@
+import WeeklyFlyers from './weekly-flyers';
 import MembershipCheckout from './membership-checkout';
 import VerifiedOffers from './verified-offers';
 import TravelCalculator from './travel-calculator';
@@ -50,6 +51,7 @@ export default function Home() {
         </div>
         <p className="mt-5 text-xs text-[#f3dda6]">Savings engine integrations are under development. No live savings results are claimed in this preview.</p>
       </section>
+      <WeeklyFlyers />
       <VerifiedOffers />
       <div id="travel-calculator" className="scroll-mt-6"><TravelCalculator /></div>
       <section aria-labelledby="groups-heading" className="mt-8 rounded-2xl border-t-2 border-[#d6a02a] pt-5">
