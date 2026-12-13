@@ -8,38 +8,90 @@ const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.cla
 function msg(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
 function money(value){return new Intl.NumberFormat(country==='CA'?'en-CA':'en-US',{style:'currency',currency:country==='CA'?'CAD':'USD'}).format(Number(value)||0)}
 function showAuth(){ $('authBox').classList.remove('hidden');$('authBox').scrollIntoView({behavior:'smooth',block:'center'});}
-function updateAuthUI(){ if(displayedAccountId!==user?.id){privateLoadVersion++;receiptRows=[];$('receiptList').replaceChildren();$('watchList').replaceChildren();renderReceiptSummary();displayedAccountId=user?.id??null} $('memberArea').classList.toggle('hidden',!user);$('guestCallout').classList.toggle('hidden',!!user);$('accountButton').classList.toggle('hidden',!!user);$('signOut').classList.toggle('hidden',!user);$('authBox').classList.add('hidden');$('userEmail').textContent=user?.email||'';if(user)loadPrivate();}
+function updateAuthUI(){ if(displayedAccountId!==user?.id){loadVerifiedPrices();privateLoadVersion++;receiptRows=[];$('receiptList').replaceChildren();$('watchList').replaceChildren();renderReceiptSummary();displayedAccountId=user?.id??null} $('memberArea').classList.toggle('hidden',!user);$('guestCallout').classList.toggle('hidden',!!user);$('accountButton').classList.toggle('hidden',!!user);$('signOut').classList.toggle('hidden',!user);$('authBox').classList.add('hidden');$('userEmail').textContent=user?.email||'';if(user)loadPrivate();}
 function updateMode(next){mode=next;$('authSubmit').textContent=mode==='login'?'Sign in':'Create account';$('loginTab').className='btn '+(mode==='login'?'':'light');$('registerTab').className='btn '+(mode==='register'?'':'light');$('password').autocomplete=mode==='login'?'current-password':'new-password';$('password').minLength=mode==='register'?8:0}
-async function openFlyers(){
- const term=$('searchInput').value.trim();
- if(country!=='CA'||term.length<2){window.open('https://flipp.com/','_blank','noopener,noreferrer');return}
- const root=$('verifiedPrices'),selectedCountry=country,request=++priceLoadVersion;
- root.replaceChildren(el('p','muted','Checking free Canadian grocery price data…'));
+function openFlyers(){
  $('verifiedPricesSection').scrollIntoView({behavior:'smooth',block:'start'});
- try{
-  const url=new URL('https://epiceries.ca/api');url.searchParams.set('endpoint','search');url.searchParams.set('q',term.slice(0,100));url.searchParams.set('limit','20');
-  const response=await fetch(url,{signal:AbortSignal.timeout(8000)});
-  if(!response.ok)throw new Error('Price source unavailable');
-  const payload=await response.json();
-  if(request!==priceLoadVersion||country!==selectedCountry)return;
-  if(payload.ok!==true||!Array.isArray(payload.data?.results))throw new Error('Unexpected price response');
-  root.replaceChildren(el('p','notice','Québec retailer comparison only — not verified for your local store. Confirm price and availability before shopping.'));
-  let count=0;
-  for(const item of payload.data.results){
-   const price=Number(item.price),updated=Date.parse(item.updated);
-   if(!Number.isFinite(price)||price<0||!Number.isFinite(updated)||updated>Date.now()||Date.now()-updated>7*86400000)continue;
-   const row=el('div','entry'),details=el('div');
-   details.append(el('strong','',String(item.name||'Product').slice(0,180)),el('p','fine',String(item.store||'Retailer')+' · '+new Date(updated).toLocaleDateString()+' · Québec comparison'));
-   const priceLabel=el('strong','price',new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(price));
-   row.append(details,priceLabel);
-   if(typeof item.url==='string'&&item.url.startsWith('https://epiceries.ca/')){const link=el('a','fine','View source');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';details.append(link)}
-   root.append(row);count++;
-  }
-  if(!count)root.append(el('p','muted','Unavailable at this time. No recently updated matching prices.'));
-  const credit=el('a','fine','Price data: épiceries.ca');credit.href='https://epiceries.ca/developers';credit.target='_blank';credit.rel='noopener noreferrer';root.append(credit);
- }catch(error){if(request!==priceLoadVersion||country!==selectedCountry)return;root.replaceChildren(el('p','notice','Unavailable at this time. Free price source could not be reached.'))}
+ loadVerifiedPrices(true);
 }
-function renderGroups(){const root=$('categories');root.replaceChildren();for(const [name,icon] of groups){const card=el('button','card');card.style.textAlign='left';card.append(el('div','emoji',icon),el('h3','',name),el('p','muted','Find current retailer offers'));card.addEventListener('click',()=>{$('searchInput').value=name;$('offersSection').scrollIntoView({behavior:'smooth',block:'start'})});root.append(card)}}
+function distanceKm(a,b,c,d){
+ const rad=Math.PI/180;
+ const x=Math.sin((a-c)*rad/2)**2+Math.cos(a*rad)*Math.cos(c*rad)*Math.sin((b-d)*rad/2)**2;
+ return 12742*Math.asin(Math.sqrt(Math.min(1,x)));
+}
+function retailerSearch(root,term,market){
+ const links=market==='CA'?[['Walmart Canada','https://www.walmart.ca/search?q='],['Real Canadian Superstore','https://www.realcanadiansuperstore.ca/search?search-bar=']]:
+ [['Walmart US','https://www.walmart.com/search?q='],['Target','https://www.target.com/s?searchTerm=']];
+ const box=el('div','card');
+ box.append(el('strong','',term?'Search retailers for “'+term+'”':'Browse retailers'),el('p','fine','Choose your local store on the retailer site to confirm prices and stock.'));
+ for(const [name,base] of links){
+  const link=el('a','btn light small',name+' ↗');
+  link.href=base+encodeURIComponent(term);link.target='_blank';link.rel='noopener noreferrer';
+  link.style.display='inline-block';link.style.margin='4px';box.append(link);
+ }
+ root.append(box);
+}
+async function loadVerifiedPrices(search=false){
+ const request=++priceLoadVersion,market=country,root=$('verifiedPrices');
+ const term=$('searchInput').value.trim().slice(0,100);
+ const status=el('p','notice','Select Find deals to check stores within 25 km using your location.');
+ root.replaceChildren(status);
+ if(search!==true)return;
+ retailerSearch(root,term,market);
+ if(!user){status.textContent='Sign in with an active membership to check nearby verified prices.';return}
+ const current=()=>request===priceLoadVersion&&country===market;
+ status.textContent='Checking your location…';
+ let coords;
+ try{
+  ({coords}=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:10000,maximumAge:60000})));
+  if(!Number.isFinite(coords.accuracy)||coords.accuracy>5000)throw Error('Low accuracy');
+ }catch{
+  if(current())status.textContent='Unavailable at this time. Allow precise location and retry, or choose a retailer.';
+  return;
+ }
+ if(!current())return;
+ const {latitude:lat,longitude:lon}=coords;
+ status.textContent='Checking nearby prices…';
+ const now=new Date().toISOString(),currency=market==='CA'?'CAD':'USD';
+ const matches=[],group=({fruits:'fruit',vegetables:'vegetables',meat:'meat',dairy:'dairy',grains:'grains'})[term.toLowerCase()];
+ const width=0.24/Math.max(0.001,Math.cos((Math.abs(lat)+0.24)*Math.PI/180));
+ try{
+  for(let offset=0;offset<5000;offset+=250){
+   let query=supabase.from('cart_snag_offers')
+    .select('id,product_name,food_group,retailer,store_location,store_latitude,store_longitude,price_minor,currency,verified_at,expires_at')
+    .eq('country',market).eq('currency',currency).eq('availability','verified')
+    .gt('expires_at',now).lte('verified_at',now).gt('price_minor',0)
+    .gte('store_latitude',lat-0.24).lte('store_latitude',lat+0.24);
+   if(Math.abs(lon)+width<180)query=query.gte('store_longitude',lon-width).lte('store_longitude',lon+width);
+   if(typeof group==='string')query=query.eq('food_group',group);
+   else if(term)query=query.ilike('product_name','%'+term.replace(/[\\%_]/g,x=>'\\'+x)+'%');
+   const {data,error}=await query.order('price_minor').order('id').range(offset,offset+249).abortSignal(AbortSignal.timeout(10000));
+   if(!current())return;
+   if(error||!Array.isArray(data))throw Error('Offer query failed');
+   for(const item of data){
+    const {store_latitude:a,store_longitude:b,price_minor:price}=item;
+    if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180||!Number.isSafeInteger(price)||price<=0||item.currency!==currency||!(Date.parse(item.verified_at)<=Date.now()&&Date.parse(item.expires_at)>Date.now()))continue;
+    const km=distanceKm(lat,lon,a,b);
+    if(km<=25)matches.push({item,km});
+    if(matches.length===60)break;
+   }
+   if(matches.length===60||data.length<250)break;
+  }
+ }catch{
+  if(current())status.textContent='Unavailable at this time. Could not retrieve nearby prices. Retry or choose a retailer.';
+  return;
+ }
+ if(!current())return;
+ status.textContent=matches.length?'Nearby offers in '+currency+' · straight-line distance':'Unavailable at this time. No matching offers available to this account within 25 km. Check your membership or try a retailer.';
+ const list=document.createDocumentFragment();
+ for(const {item,km} of matches){
+  const row=el('div','entry'),detail=el('div');
+  detail.append(el('strong','',item.product_name),el('p','fine',item.retailer+' · '+item.store_location+' · '+km.toFixed(1)+' km · verified '+new Date(item.verified_at).toLocaleString()));
+  row.append(detail,el('strong','price',money(item.price_minor/100)));list.append(row);
+ }
+ status.after(list);
+}
+function renderGroups(){const root=$('categories');root.replaceChildren();for(const [name,icon] of groups){const card=el('button','card');card.style.textAlign='left';card.append(el('div','emoji',icon),el('h3','',name),el('p','muted','Find current retailer offers'));card.addEventListener('click',()=>{$('searchInput').value=name;openFlyers()});root.append(card)}}
 async function loadPrivate(){if(!user)return;const version=++privateLoadVersion,requestUserId=user.id,requestCountry=country;await Promise.all([loadReceipts(version,requestUserId,requestCountry),loadWatches(version,requestUserId,requestCountry)]);}
 async function loadReceipts(version=privateLoadVersion,requestUserId=user?.id,requestCountry=country){if(!requestUserId)return;const data=[];let offset=0;while(true){const {data:page,error}=await supabase.from('receipts').select('id,store_name,total,savings,purchased_at,country_code,image_path').eq('user_id',requestUserId).eq('country_code',requestCountry).order('purchased_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499);if(version!==privateLoadVersion||requestUserId!==user?.id||requestCountry!==country)return;if(error){msg(error.message,true);return}data.push(...page);if(page.length<500)break;offset+=500;}
  receiptRows=data;renderReceiptSummary();
@@ -171,30 +223,7 @@ $('travelForm').addEventListener('submit',event=>{
  const root=$('travelResult');root.replaceChildren(el('h3','',recommendation),el('p','', 'Basket price difference: '+money(basketSaving/100)+' · Additional travel: '+money(travelCost/100)+' · Net saving: '+money(net/100)+breakEven),el('p','fine','Estimates use your own basket prices and extra round-trip distance. No live location, routing or price verification is used.'));
 });
 let priceLoadVersion=0;
-async function loadVerifiedPrices(){
- const request=++priceLoadVersion,selectedCountry=country,root=$('verifiedPrices');
- root.replaceChildren(el('p','muted','Checking verified prices…'));
- const now=new Date().toISOString();
- const {data,error}=await supabase.from('cart_snag_offers')
-  .select('product_name,food_group,retailer,store_location,price_minor,currency,verified_at,expires_at,source_url')
-  .eq('country',selectedCountry).eq('availability','verified')
-  .gt('expires_at',now).not('price_minor','is',null)
-  .order('price_minor',{ascending:true}).limit(60);
- if(request!==priceLoadVersion||selectedCountry!==country)return;
- root.replaceChildren();
- if(error){root.append(el('p','notice','Unavailable at this time. Verified prices could not be retrieved.'));return}
- const valid=(data||[]).filter(item=>item.price_minor>=0&&item.currency===(selectedCountry==='CA'?'CAD':'USD')&&Date.parse(item.verified_at)<=Date.now()&&Date.parse(item.expires_at)>Date.now());
- if(!valid.length){root.append(el('p','notice','Unavailable at this time. No current verified retailer prices are accessible for this country.'));return}
- const list=document.createDocumentFragment();
- for(const item of valid){
-  const row=el('div','entry'),detail=el('div');
-  detail.append(el('strong','',item.product_name),el('p','fine',item.retailer+' · '+item.store_location+' · verified '+new Date(item.verified_at).toLocaleString()));
-  row.append(detail,el('strong','price',money(item.price_minor/100)));
-  list.append(row);
- }
- root.append(list);
-}
-$('refreshVerifiedPrices').addEventListener('click',loadVerifiedPrices);
-$('year').textContent=String(new Date().getFullYear());$('purchaseDate').max=localISODate();$('purchaseDate').value=localISODate();renderGroups();loadVerifiedPrices();updateMode('login');
+$('refreshVerifiedPrices').addEventListener('click',openFlyers);
+$('year').textContent=String(new Date().getFullYear());$('purchaseDate').max=localISODate();$('purchaseDate').value=localISODate();renderGroups();loadVerifiedPrices();$('searchInput').addEventListener('input',()=>loadVerifiedPrices());updateMode('login');
 supabase.auth.onAuthStateChange((_event,session)=>{const next=session?.user||null;if(user?.id===next?.id)return;user=next;queueMicrotask(updateAuthUI)});
 const {data:{user:currentUser},error:initError}=await supabase.auth.getUser();if(initError&&initError.name!=='AuthSessionMissingError')msg(initError.message,true);user=currentUser||null;updateAuthUI();
