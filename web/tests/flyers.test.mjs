@@ -23,3 +23,17 @@ test('filter duplicate ads, unrelated food and empty results',async()=>{
  assert.equal(found.length,1);
  assert.equal((await searchFlyers('CA','S4P3Y2','milk','all',request)).length,0);
 });
+import {parseWalmart} from '../lib/store-catalog.mjs';
+test('whole-store search includes pantry and non-food products outside featured groups',async()=>{
+ for(const [name,category,group] of [['Peanut butter','Food, Beverages & Tobacco','grocery'],['Laundry detergent','Home & Garden','household']]){
+  const request=async()=>Response.json({items:[{...row,name,_L1:category}]});
+  const found=await searchFlyers('CA','S4P3Y2',name,'all',request,true);
+  assert.equal(found[0].food_group,group);
+ }
+});
+test('national catalog cannot introduce default-store prices or sponsored links',()=>{
+ const item={sellerType:'INTERNAL',name:'Pasta',canonicalUrl:'/en/ip/Pasta/123',priceInfo:{linePrice:'$2.99'}};
+ const items=[item,{...item,canonicalUrl:'/en/ip/Pasta/987',isSponsoredFlag:true},{...item,canonicalUrl:'https://invalid.example'}];
+ const data={props:{pageProps:{initialData:{searchResult:{itemStacks:[{items}]}}}}};
+ assert.deepEqual(parseWalmart('<script id="__NEXT_DATA__">'+JSON.stringify(data)+'</script>','pasta'),[{name:'Pasta',url:'https://www.walmart.ca/en/ip/Pasta/123'}]);
+});

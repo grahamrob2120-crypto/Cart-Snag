@@ -15,11 +15,13 @@ export function area(country,input){
  if(country==='US'&&['NEWYORK','NYC'].includes(code))return '10001';
  return (country==='CA'?/^[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ]\d[ABCEGHJKLMNPRSTVWXYZ]\d$/:/^\d{5}$/).test(code)?code:'';
 }
-export function parseFlyer(i,country,code,now){
- if(!i||i.item_type!=='flyer'||i._L1!=='Food, Beverages & Tobacco'||!chains.test(i.merchant_name)||!Number.isSafeInteger(i.id)||i.id<=0)return null;
+export function parseFlyer(i,country,code,now,full=false){
+ if(!i||i.item_type!=='flyer'||(!full&&i._L1!=='Food, Beverages & Tobacco')||!chains.test(i.merchant_name)||!Number.isSafeInteger(i.id)||i.id<=0)return null;
  const n=typeof i.name==='string'?i.name.trim():'';
- if(!n||n.length>200||exclude.test(n)||i.pre_price_text||/member|must buy|when you buy|coupon|limit|with card|minimum|buy \d|scene\+|optimum|digital|mix.*match|points|each when/i.test(i.sale_story||''))return null;
- const group=Object.keys(groups).find(k=>groups[k].test(n));
+ if(!n||n.length>200||(!full&&exclude.test(n))||i.pre_price_text||/member|must buy|when you buy|coupon|limit|with card|minimum|buy \d|scene\+|optimum|digital|mix.*match|points|each when/i.test(i.sale_story||''))return null;
+ const food=i._L1==='Food, Beverages & Tobacco';
+ const group=(food&&!exclude.test(n)&&Object.keys(groups).find(k=>groups[k].test(n)))||
+   (full?(food?'grocery':'household'):null);
  const price=i.current_price,from=Date.parse(i.valid_from),to=Date.parse(i.valid_to);
  if(!group||typeof price!=='number'||!(price>0&&price<1000)||Math.abs(price*100-Math.round(price*100))>1e-6||!(from<=now&&now<to))return null;
  const suffix=String(i.post_price_text||'').trim().toLowerCase().replace(/\.$/,'');
@@ -33,7 +35,7 @@ export function parseFlyer(i,country,code,now){
    source_key:'flyer:'+country+':'+code,store_location:where+' flyer area',availability:'verified',unit_quantity:1,unit_label:unit,
    source_url:url+'#'+country+'-'+code,verified_at:new Date(now).toISOString(),expires_at:new Date(Math.min(to,now+86400000)).toISOString()};
 }
-export async function searchFlyers(country,code,query,group='all',request=fetch){
+export async function searchFlyers(country,code,query,group='all',request=fetch,full=false){
  if(!area(country,code)||area(country,code)!==code||!query||query.length>80)throw Error('Invalid search');
  const params=new URLSearchParams({locale:country==='CA'?'en-ca':'en-us',postal_code:code,q:query});
  const r=await request('https://backflipp.wishabi.com/flipp/items/search?'+params,{signal:AbortSignal.timeout(8000),redirect:'error',cache:'no-store'});
@@ -42,7 +44,7 @@ export async function searchFlyers(country,code,query,group='all',request=fetch)
  if(!Array.isArray(data.items))throw Error('Invalid flyer response');
  const now=Date.now(),rows=new Map();
  for(const i of data.items){
-  const row=parseFlyer(i,country,code,now);
+  const row=parseFlyer(i,country,code,now,full);
   if(row&&(group==='all'||group===row.food_group)&&query.toLowerCase().split(/\s+/).every(word=>row.product_name.toLowerCase().includes(word.replace(/s$/,'')))){
    rows.set([row.retailer,row.product_name.toLowerCase(),row.price_minor,row.unit_label].join('|'),row);
   }

@@ -65,7 +65,7 @@ export default function Home() {
             <span className="mt-3 rounded-full border border-[#f8df7c] bg-gradient-to-b from-[#fff1a4] to-[#e8ac12] px-3 py-2 text-center text-sm font-black text-[#09194c]"><a href="#verified-offers" onClick={()=>setGroup(g.name.toLowerCase())}>Search {g.name.toLowerCase()} ↓</a></span>
           </article>)}
         </div>
-        <p className="mt-6 text-center text-xs text-[#f1dc9b]">Flyer listings via Flipp. Membership unlocks item prices and links to the original ads.</p>
+        <p className="mt-6 text-center text-xs text-[#f1dc9b]">These five groups are highlights. Members can search all departments, including household products. Flipp flyer listings vary by area. Regular shelf prices are not available for every item.</p>
       </section>
       <section id="savings-engine" aria-labelledby="savings-engine-title" className="mt-8 overflow-hidden rounded-[24px] border-[3px] border-[#e9ba4e] bg-gradient-to-br from-[#103ca2] via-[#09266c] to-[#03123e] px-5 py-8 shadow-[0_12px_28px_rgba(0,0,0,.35)] sm:px-9">
         <div className="flex flex-wrap items-center justify-between gap-5">
@@ -106,7 +106,7 @@ export default function Home() {
           </div>
         </div>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#f4e8bd]">Confirm your recurring price and currency before approving in PayPal.</p>
-        <div className="mx-auto mt-6 flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 sm:flex-row"><img src="/cart-snag-raccoon.svg" alt="Cart Snag Bandit mascot with groceries" width={180} height={120} className="w-40 rounded-xl border border-[#f5d77b] object-cover" /><div className="text-left"><p className="text-lg font-black text-[#ffe28b]">Bandit says: save more on groceries!</p><p className="mt-2 text-sm text-white">PayPal subscriptions require current flyer coverage in all five food groups. Your membership will be activated only after payment confirmation.</p></div></div><MembershipCheckout market={market} />
+        <div className="mx-auto mt-6 flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 sm:flex-row"><img src="/cart-snag-raccoon.svg" alt="Cart Snag Bandit mascot with groceries" width={180} height={120} className="w-40 rounded-xl border border-[#f5d77b] object-cover" /><div className="text-left"><p className="text-lg font-black text-[#ffe28b]">Bandit says: save more on groceries!</p><p className="mt-2 text-sm text-white">Membership provides area flyer searches. Some products have only a retailer link. Regular prices and stock are not guaranteed. Your membership will be activated only after payment confirmation.</p></div></div><MembershipCheckout market={market} />
       </section>
       <section aria-labelledby="giveaway-heading" className="mt-8 rounded-2xl border-2 border-[#d9ad37] bg-[#09266c] p-6 text-center">
         <p className="text-sm font-bold uppercase tracking-widest text-[#f8d76e]">G SOFTWARE DEVELOPMENTS</p>

@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   const store = (request.nextUrl.searchParams.get('store') ?? '').trim();
   if (store.length > 120 || /[\u0000-\u001f\u007f]/.test(store)) return NextResponse.json({ error: 'Invalid store location' }, { status: 400 });
   if (search.length > 80 || /[\u0000-\u001f\u007f]/.test(search)) return NextResponse.json({ error: 'Invalid product search' }, { status: 400 });
-  if ((group !== 'all' && !isFoodGroup(group)) || (country !== 'CA' && country !== 'US')) return NextResponse.json({ error: 'Invalid search filters' }, { status: 400 });
+  if ((group !== 'all' && group!=='grocery' && group!=='household' && !isFoodGroup(group)) || (country !== 'CA' && country !== 'US')) return NextResponse.json({ error: 'Invalid search filters' }, { status: 400 });
   try {
     const now = Date.now();
     const recent = new Date(now - 24 * 60 * 60 * 1000).toISOString();
@@ -81,7 +81,9 @@ export async function GET(request: NextRequest) {
     if (search && !safeSearch) return NextResponse.json({ error: 'Enter a searchable product name' }, { status: 400 });
     if (safeSearch) params.set('product_name', 'ilike.*' + safeSearch + '*');
     if(!near&&!area(country,store))return NextResponse.json({error:'Enter a postal or ZIP code.'},{status:400});
-    const result = near ? await fetch(url + '/rest/v1/cart_snag_offers?' + params.toString(), { headers: { apikey: anonKey, authorization: token }, cache: 'no-store', signal: AbortSignal.timeout(10000) }) : Response.json((await feed(country,store,search,group,false)).offers);
+    const remote=near?null:await feed(country,store,search,group,false);
+    const catalog=Array.isArray(remote?.catalog)?remote.catalog.filter((x:{name:string;url:string})=>typeof x?.name==='string'&&typeof x.url==='string'&&x.url.startsWith('https://www.walmart.ca/en/ip/')).slice(0,80):[];
+    const result = near ? await fetch(url + '/rest/v1/cart_snag_offers?' + params.toString(), { headers: { apikey: anonKey, authorization: token }, cache: 'no-store', signal: AbortSignal.timeout(10000) }) : Response.json(remote.offers);
     if (!result.ok) return NextResponse.json({ error: result.status === 401 ? 'Session expired' : 'Offers unavailable', offers: [] }, { status: result.status === 401 ? 401 : 503 });
     const data: unknown = await result.json();
     if (!Array.isArray(data)) return NextResponse.json({ error: 'Invalid offers response', offers: [] }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
@@ -95,10 +97,10 @@ export async function GET(request: NextRequest) {
       try { const parsed = new URL(source); validSource = parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password; } catch { /* invalid source */ }
       return row.country===country && row.availability==='verified' && (!near||near(row.store_latitude,row.store_longitude)) && validSource && Number.isFinite(expiry) && expiry > now && Number.isFinite(verified) && verified >= now - 86400000 && verified <= now &&
         typeof row.price_minor === 'number' && Number.isSafeInteger(row.price_minor) && row.price_minor > 0 &&
-        isFoodGroup(row.food_group) && (group==='all'||row.food_group === group) && row.currency === (country === 'CA' ? 'CAD' : 'USD') &&
+        (isFoodGroup(row.food_group)||row.food_group==='grocery'||row.food_group==='household') && (group==='all'||row.food_group === group) && row.currency === (country === 'CA' ? 'CAD' : 'USD') &&
         typeof row.unit_quantity === 'number' && Number.isFinite(row.unit_quantity) && row.unit_quantity > 0;
     });
     if(request.nextUrl.searchParams.get('sort')==='recent')offers.sort((a,b)=>Date.parse(String(b.verified_at))-Date.parse(String(a.verified_at)));
-    return NextResponse.json({ offers:offers.slice(0,50).map(({store_latitude,store_longitude,...item})=>item), message: offers.length ? undefined : 'Unavailable at this time' }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ catalog,offers:offers.map(({store_latitude,store_longitude,...item})=>item), message: offers.length ? undefined : 'Unavailable at this time' }, { headers: { 'Cache-Control': 'no-store' } });
   } catch { return NextResponse.json({ error: 'Offers unavailable', offers: [] }, { status: 503 }); }
 }

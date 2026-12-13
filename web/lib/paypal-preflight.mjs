@@ -30,3 +30,16 @@ if(env.VERCEL_ENV==='production'&&env.G_BILLING_BRIDGE){
    if(!r.ok||!(await r.json()).ok)throw Error('Account record lookup unavailable');
  }
 }
+if(env.VERCEL_ENV==='production'&&env.CART_SNAG_FEED_TOKEN){
+ await Promise.all([['CA','S4P3Y2','laundry detergent'],['CA','S4P3Y2','peanut butter'],['US','10001','milk']].map(async([country,code,q])=>{
+  try{
+   const r=await fetch('https://cymrqyxknfocewznwpcn.supabase.co/functions/v1/cart-snag-area',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(14000),
+    headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:'Bearer '+env.SUPABASE_ANON_KEY,'x-feed-key':env.CART_SNAG_FEED_TOKEN,'Content-Type':'application/json'},
+    body:JSON.stringify({country,code,q,group:'all',summary:false})
+   });
+   const result=await r.json();
+   console.info('Catalog check '+country+' '+q+' HTTP '+r.status+' ads='+result.offers?.length+' catalog='+result.catalog?.length);
+  }catch{console.warn('Catalog check unavailable for '+q)}
+ }));
+}
