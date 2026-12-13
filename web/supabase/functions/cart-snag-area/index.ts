@@ -1,4 +1,3 @@
-import {storeCatalog} from './store-catalog.mjs';
 import {createClient} from 'npm:@supabase/supabase-js@2.118.0';
 import {area,staples,searchFlyers} from './flyers.mjs';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
@@ -11,7 +10,15 @@ Deno.serve(async req=>{
  const now=new Date().toISOString();
  const source='flyer:'+country+':'+code;
  let rows:any[]=[];
- const catalogTask=!summary&&group==='all'&&q?storeCatalog(country,q):Promise.resolve([]);
+ const catalogTask=(async()=>{
+   if(summary||group!=='all'||!q||country!=='CA')return [];
+   const words=q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0,8);
+   if(!words.length)return [];
+   let filter=db.from('cart_snag_catalog_links').select('url,name').gte('checked_at',new Date(Date.now()-30*86400000).toISOString());
+   for(const w of words)filter=filter.ilike('name','%'+w+'%');
+   const {data}=await filter.order('name').limit(80);
+   return data||[];
+ })();
  const wide=group==='grocery'||group==='household';
  if(['flyer:CA:S4P3Y2','flyer:US:10001'].includes(source)){
    const {data,error}=await db.from('cart_snag_offers').select('id,product_name,food_group,retailer,price_minor,unit_quantity,unit_label,store_location,country,currency,verified_at,expires_at,source_url,availability')
