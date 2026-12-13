@@ -11,6 +11,7 @@ const requiredServerConfiguration = [
   'PAYPAL_CLIENT_SECRET',
   'PAYPAL_PLAN_ID_CA',
   'PAYPAL_PLAN_ID_US',
+  'PAYPAL_PLAN_ID_CA_ANNUAL',
   'PUBLIC_APP_ORIGIN',
 ] as const;
 
@@ -23,7 +24,7 @@ export function GET() {
   const billingReady =
     configured &&
     checkoutEnabled &&
-    (environment === 'live' || environment === 'sandbox');
+    environment === 'live';
 
   // Public health checks must not disclose individual secret/configuration state.
   // This indicates configuration presence, not payment or database connectivity.

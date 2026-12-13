@@ -18,5 +18,6 @@ test('public health response is not cached', () => {
 test('checkout is not reported ready unless explicitly enabled', () => {
   assert.match(source, /CART_SNAG_CHECKOUT_ENABLED\s*===\s*'true'/);
   assert.match(source, /environment\s*===\s*'live'/);
-  assert.match(source, /environment\s*===\s*'sandbox'/);
+  assert.doesNotMatch(source, /environment\s*===\s*'sandbox'/);
+  assert.match(source, /PAYPAL_PLAN_ID_CA_ANNUAL/);
 });

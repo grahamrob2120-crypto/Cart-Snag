@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { getAuthClient } from '../lib/auth-client';
+import { getAuthClient, type AuthConfig } from '../lib/auth-client';
 
 type Country = 'CA' | 'US';
-type Config = { url: string; anonKey: string; checkoutEnabled: boolean };
+
 type Session = { access_token: string };
 export default function MembershipCheckout() {
   const [country, setCountry] = useState<Country>('CA');
   const [annual,setAnnual] = useState(false);
-  const [config, setConfig] = useState<Config | null>(null);
+  const [config, setConfig] = useState<AuthConfig | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [session, setSession] = useState<Session | null>(null);
@@ -65,15 +65,16 @@ export default function MembershipCheckout() {
     } catch { setMessage('Sign out failed. Please try again.'); }
     finally { setBusy(false); }
   }
+  const canCheckout = config?.checkoutEnabled && config.plans?.[annual ? 'CAAnnual' : country];
   async function checkout() {
-    if (!session || !config?.checkoutEnabled || busy) return;
+    if (!session || !canCheckout || busy) return;
     setBusy(true); setMessage('');
     try {
       const {client} = await getAuthClient();
       const {data, error} = await client.auth.getSession();
       if (error || !data.session) throw Error('Sign in before subscribing');
       const response = await fetch('/api/paypal/subscriptions', {
-        method: 'POST',
+        method: 'POST', signal: AbortSignal.timeout(30000),
         headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ country, interval: annual ? 'annual' : 'monthly' }),
       });
@@ -84,7 +85,7 @@ export default function MembershipCheckout() {
       window.location.assign(target.href);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Checkout unavailable'); setBusy(false); }
   }
-  return <div className="mx-auto mt-5 max-w-xl rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 text-left">
+  return <div id="membership-signin" className="mx-auto mt-5 max-w-xl rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 text-left">
     <label className="block text-sm font-bold text-[#ffe28b]" htmlFor="membership-country">Membership country</label>
     <select id="membership-country" className="mt-2 w-full rounded-lg bg-white p-3 text-[#07194c]" value={country} onChange={e => {setCountry(e.target.value as Country);setAnnual(false)}}>
       <option value="CA">Canada — CAD</option><option value="US">United States — $1.19 USD/month</option>
@@ -99,7 +100,7 @@ export default function MembershipCheckout() {
       <button type="button" disabled={!config || busy} onClick={() => void resetPassword()} className="text-left text-sm underline disabled:opacity-50">Forgot password?</button>
     </form>}
     {session && <button type="button" disabled={busy} onClick={() => void signOut()} className="mt-3 text-sm underline">Sign out</button>}
-    <button type="button" disabled={!session || !config?.checkoutEnabled || busy} onClick={() => void checkout()} className="mt-5 block w-full rounded-full bg-gradient-to-b from-[#fff1a4] to-[#d89d10] px-8 py-3 font-black text-[#07194c] disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Working…' : config?.checkoutEnabled ? 'Continue to PayPal' : 'PayPal checkout — activation pending'}</button>
-    <p role="status" aria-live="polite" className="mt-3 text-sm text-[#ffe28b]">{message || (!config?.checkoutEnabled ? 'Payments are disabled until secure billing verification is complete. No payment will be collected.' : 'PayPal will confirm your recurring charge before approval.')}</p>
+    <button type="button" disabled={!session || !canCheckout || busy} onClick={() => void checkout()} className="mt-5 block w-full rounded-full bg-gradient-to-b from-[#fff1a4] to-[#d89d10] px-8 py-3 font-black text-[#07194c] disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Working…' : canCheckout ? 'Continue to PayPal' : 'PayPal checkout — activation pending'}</button>
+    <p role="status" aria-live="polite" className="mt-3 text-sm text-[#ffe28b]">{message || (!canCheckout ? 'Payments are disabled until secure billing verification is complete. No payment will be collected.' : 'PayPal will confirm your recurring charge before approval.')}</p>
   </div>;
 }

@@ -1,6 +1,6 @@
 'use client';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-export type AuthConfig = { url: string; anonKey: string; checkoutEnabled: boolean };
+export type AuthConfig = { url: string; anonKey: string; checkoutEnabled: boolean; plans: Record<"CA" | "CAAnnual" | "US", boolean> };
 let pending: Promise<{ client: SupabaseClient; config: AuthConfig }> | undefined;
 export function getAuthClient() {
   if (!pending) pending = (async () => {
