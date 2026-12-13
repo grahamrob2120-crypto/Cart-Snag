@@ -1,3 +1,4 @@
+import { paypalToken } from '../../../../lib/paypal-server.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -16,24 +17,6 @@ function paypalBase() {
   const mode = process.env.PAYPAL_ENVIRONMENT;
   if (mode === 'live') return 'https://api-m.paypal.com';
   throw new Error('PayPal environment is not configured');
-}
-
-async function accessToken(base: string): Promise<string> {
-  const id = process.env.PAYPAL_CLIENT_ID;
-  const secret = process.env.PAYPAL_CLIENT_SECRET;
-  if (!id || !secret) throw new Error('PayPal credentials are not configured');
-  const credentials = Buffer.from(id + ':' + secret).toString('base64');
-  const response = await fetch(base + '/v1/oauth2/token', {
-    method: 'POST',
-    headers: { Authorization: 'Basic ' + credentials, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'grant_type=client_credentials',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) throw new Error('PayPal authentication failed');
-  const data: unknown = await response.json();
-  if (!data || typeof data !== 'object' || !('access_token' in data) || typeof data.access_token !== 'string') throw new Error('Invalid PayPal authentication response');
-  return data.access_token;
 }
 
 export async function POST(request: NextRequest) {
@@ -104,7 +87,7 @@ export async function POST(request: NextRequest) {
     if (!Array.isArray(existing)) return error('Invalid membership response', 503);
     if (existing.length > 0) return error('An existing membership requires review before another checkout', 409);
     const base = paypalBase();
-    const token = await accessToken(base);
+    const token = await paypalToken('live', process.env.PAYPAL_CLIENT_ID, process.env.PAYPAL_CLIENT_SECRET);
     const check = await fetch(base + '/v1/billing/plans/' + encodeURIComponent(planId), {
       headers:{Authorization:'Bearer '+token}, cache:'no-store', signal:AbortSignal.timeout(10000)
     });
