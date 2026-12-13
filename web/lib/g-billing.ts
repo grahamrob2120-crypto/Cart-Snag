@@ -27,3 +27,16 @@ export function matches(plan:any,item:typeof catalog[number]){
     c.pricing_scheme?.fixed_price?.currency_code===currency && c.pricing_scheme.fixed_price.value===price &&
     Number(plan.payment_preferences?.setup_fee?.value??0)===0 && Number(plan.taxes?.percentage??0)===0;
 }
+export const callback='https://cart-snag-preview.vercel.app/api/paypal/webhook';
+export const events=['PAYMENT.SALE.COMPLETED','PAYMENT.SALE.REFUNDED','PAYMENT.SALE.REVERSED','BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.SUSPENDED'];
+export async function record(item:typeof catalog[number],user:string,id:string,status:string,end?:string){
+  const bridge=process.env.G_BILLING_BRIDGE, anon=process.env.SUPABASE_ANON_KEY;
+  if(!bridge||!anon) throw Error('bridge');
+  const response=await fetch('https://cymrqyxknfocewznwpcn.supabase.co/functions/v1/g-billing-record',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+    headers:{'x-billing-key':bridge,apikey:anon,Authorization:'Bearer '+anon,'Content-Type':'application/json'},
+    body:JSON.stringify({app:item[1]==='Meet Market'?'meet':'cart',user,id,status,end,
+      plan:process.env[item[0]],interval:item[4]==='YEAR'?'annual':'monthly'})
+  });
+  if(!response.ok||!(await response.json()).ok) throw Error('record');
+}

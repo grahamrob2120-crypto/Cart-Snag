@@ -1,5 +1,5 @@
 import {timingSafeEqual} from 'node:crypto';
-import {catalog,merchant,matches} from '../../../../lib/g-billing';
+import {catalog,merchant,matches,callback,events} from '../../../../lib/g-billing';
 export const maxDuration=60;
 export async function POST(req:Request){
  const expected=Buffer.from(process.env.G_BILLING_ADMIN||'');
@@ -31,7 +31,12 @@ export async function POST(req:Request){
     if(detail.product_id!==id||!matches(detail,item))throw Error('terms');
     ids[env]=detail.id;
   }
-  return Response.json({ids});
+  stage='notifications';
+  const hooks=(await api('/v1/notifications/webhooks')).webhooks;
+  const hook=hooks.find((h:any)=>h.url===callback)??await api('/v1/notifications/webhooks',{url:callback,event_types:events.map(name=>({name}))},'gs-paypal-hook-1');
+  const saved=await api('/v1/notifications/webhooks/'+encodeURIComponent(hook.id));
+  if(saved.url!==callback||!events.every(name=>saved.event_types.some((e:any)=>e.name===name)))throw Error('notification mismatch');
+  return Response.json({ids,hook:saved.id});
  }catch(e){
   const message=e instanceof Error && /^PayPal HTTP/.test(e.message)?e.message:'unverified';
   return Response.json({stage,message,ids},{status:502});
