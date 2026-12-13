@@ -6,6 +6,29 @@ if(env.VERCEL_ENV==='production'){
   try {
     const token=await paypalToken(mode,env.PAYPAL_CLIENT_ID,env.PAYPAL_CLIENT_SECRET);
     console.info('Billing preflight: OAuth OK, mode='+mode);
+    const read=async path=>{
+      const r=await fetch(paypalHost(mode)+'/v1/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000),redirect:'error'});
+      if(!r.ok)throw Error('read failed');
+      return r.json();
+    };
+    await Promise.all([
+      ['PAYPAL_PLAN_ID_CA','CAD','0.99','MONTH'],
+      ['PAYPAL_PLAN_ID_CA_ANNUAL','CAD','10.99','YEAR'],
+      ['PAYPAL_PLAN_ID_US','USD','1.19','MONTH']
+    ].map(async ([key,currency,amount,unit])=>{
+      const plan=await read('billing/plans/'+encodeURIComponent(env[key]));
+      const cycle=plan.billing_cycles?.[0];
+      const ok=plan.id===env[key]&&plan.product_id==='GSOFTWARE-CARTSNAG'&&plan.status==='ACTIVE'&&
+        plan.billing_cycles.length===1&&cycle.tenure_type==='REGULAR'&&cycle.total_cycles===0&&
+        cycle.frequency.interval_count===1&&cycle.frequency.interval_unit===unit&&
+        cycle.pricing_scheme.fixed_price.currency_code===currency&&cycle.pricing_scheme.fixed_price.value===amount&&
+        Number(plan.payment_preferences?.setup_fee?.value??0)===0&&Number(plan.taxes?.percentage??0)===0;
+      console.info('Plan verification '+currency+' '+amount+' '+unit+' '+(ok?'ACTIVE':'FAILED'));
+    }));
+    const hook=await read('notifications/webhooks/'+encodeURIComponent(env.G_PAYPAL_WEBHOOK_ID));
+    const validHook=hook.url==='https://cart-snag-preview.vercel.app/api/paypal/webhook'&&
+      ['PAYMENT.SALE.COMPLETED','PAYMENT.SALE.REFUNDED','PAYMENT.SALE.REVERSED','BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.SUSPENDED'].every(name=>hook.event_types.some(e=>e.name===name));
+    console.info('Plan verification webhook '+(validHook?'OK':'FAILED'));
     for(const path of ['billing/plans?page_size=20&total_required=true','notifications/webhooks']){
       const response=await fetch(paypalHost(mode)+'/v1/'+path,{
         headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000),redirect:'error'

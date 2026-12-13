@@ -65,3 +65,27 @@ for(const scenario of ['free','paid','retry','wrong currency','wrong amount','wr
  if(['free','retry'].includes(scenario))assert.equal(apiCalls,0);
  });
 }
+for(const [index,country,interval,postal] of [[0,'CA','monthly','S4P3Y2'],[1,'CA','annual','S4P3Y2'],[2,'US','monthly','10001']]){
+ test('Cart Snag approval and retry '+country+' '+interval,async()=>{
+  const item=catalog[index], [key,,currency_code,value,interval_unit]=item;
+  const user='11111111-1111-4111-8111-111111111111';
+  const plan='P-TEST'+index;
+  const config={...env,CART_SNAG_CHECKOUT_ENABLED:'true',CART_SNAG_OFFERS_READY:'true',[key]:plan};
+  const ids=[],writes=[];
+  const merchant=async()=>async(path,body,requestId)=>{
+   if(path==='/v1/billing/plans/'+plan)return {id:plan,product_id:'GSOFTWARE-CARTSNAG',status:'ACTIVE',billing_cycles:[{tenure_type:'REGULAR',total_cycles:0,frequency:{interval_count:1,interval_unit},pricing_scheme:{fixed_price:{currency_code,value}}}]};
+   assert.equal(path,'/v1/billing/subscriptions');
+   assert.equal(body.plan_id,plan);assert.equal(body.custom_id,user);
+   ids.push(requestId);
+   return {id:'I-TEST',links:[{rel:'approve',href:'https://www.paypal.com/test-approval'}]};
+  };
+  const record=async (product,owner,id,status)=>{if(status==='lookup')return null;writes.push([product,owner,id,status])};
+  const {POST}=load('app/api/paypal/subscriptions/route.ts',{catalog,matches,merchant,record,feed:async()=>true,covered:x=>x},config,async()=>Response.json({id:user}));
+  for(let i=0;i<2;i++){
+   const r=await POST(new Request('https://example.org',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({country,interval,postal})}));
+   assert.equal(r.status,200);assert.equal((await r.json()).approveUrl,'https://www.paypal.com/test-approval');
+  }
+  assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);assert.equal(ids[0].length,36);
+  assert.deepEqual(writes[0],[item,user,'I-TEST','pending']);
+ });
+}

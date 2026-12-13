@@ -29,13 +29,14 @@ export async function POST(request:Request){
   if(!meet&&(typeof body.postal!=='string'||body.postal.length>14||!covered(await feed(body.country,body.postal))))return reply('Choose an area with current offers before subscribing.',409);
   const api=await merchant();
   const details=await api('/v1/billing/plans/'+encodeURIComponent(plan));
-  if(details.id!==plan||!matches(details,item))return reply('Membership terms unavailable',503);
+  if(details.id!==plan||details.product_id!==(meet?'GSOFTWARE-MEETMARKET':'GSOFTWARE-CARTSNAG')||!matches(details,item))return reply('Membership terms unavailable',503);
   const origin=meet?'https://grahamrob2120-crypto.github.io/Meet-market/':'https://cart-snag-preview.vercel.app/membership/';
   const existing=await record(item,user,'','lookup');
   if(existing&&(existing.status!=='pending'||!/^I-[A-Z0-9]+$/.test(existing.paypal_subscription_id)))return reply('An existing membership requires review',409);
+  const requestId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user+':'+plan)))).map(n=>n.toString(16).padStart(2,'0')).join('').slice(0,36);
   const sub=existing?await api('/v1/billing/subscriptions/'+existing.paypal_subscription_id):await api('/v1/billing/subscriptions',{plan_id:plan,custom_id:user,
    application_context:{brand_name:item[1],user_action:'SUBSCRIBE_NOW',shipping_preference:'NO_SHIPPING',
-     return_url:origin+(meet?'?payment=return':'return'),cancel_url:origin+(meet?'?payment=cancel':'cancel')}},crypto.randomUUID());
+     return_url:origin+(meet?'?payment=return':'return'),cancel_url:origin+(meet?'?payment=cancel':'cancel')}},requestId);
   if(existing&&(sub.custom_id!==user||sub.plan_id!==plan||sub.status!=='APPROVAL_PENDING'))return reply('Check your existing membership before retrying',409);
   const approval=new URL(sub.links.find((x:any)=>x.rel==='approve').href);
   if(approval.origin!=='https://www.paypal.com'||!/^I-[A-Z0-9]+$/.test(sub.id))return reply('Invalid approval',502);
