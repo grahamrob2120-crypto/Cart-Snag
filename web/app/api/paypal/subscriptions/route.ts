@@ -14,7 +14,6 @@ function error(message: string, status: number) {
 
 function paypalBase() {
   const mode = process.env.PAYPAL_ENVIRONMENT;
-  if (mode === 'sandbox') return 'https://api-m.sandbox.paypal.com';
   if (mode === 'live') return 'https://api-m.paypal.com';
   throw new Error('PayPal environment is not configured');
 }
@@ -87,7 +86,7 @@ export async function POST(request: NextRequest) {
   const dbUrl = new URL('/rest/v1/cart_snag_subscriptions', supabaseUrl);
   const dbHeaders = { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey, 'Content-Type': 'application/json' };
   const environment = process.env.PAYPAL_ENVIRONMENT;
-  if (environment !== 'sandbox' && environment !== 'live') return error('PayPal environment is not configured', 503);
+  if (environment !== 'live') return error('PayPal environment is not configured', 503);
   try {
     const existingUrl = new URL(dbUrl);
     existingUrl.searchParams.set('select', 'paypal_subscription_id,status');
