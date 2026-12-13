@@ -22,7 +22,7 @@ export default function ShoppingTools({owner,country,items,offers,query}:{owner:
     client.from('receipts').select('id,store_name,total,savings,purchased_at').eq('user_id',owner).eq('country_code',country).order('purchased_at',{ascending:false}).limit(100),
     client.from('saved_searches').select('id,term').eq('user_id',owner).eq('country_code',country).limit(100)]);
    if(!valid)return;
-   if(receipts.error||terms.error)throw Error();
+   if(receipts.error||terms.error||!Array.isArray(receipts.data)||!Array.isArray(terms.data)||terms.data.some(t=>!t||typeof t.term!=='string')||receipts.data.some(r=>!r||typeof r.store_name!=='string'))throw Error();
    R(receipts.data);W(terms.data);
   })().catch(()=>{if(valid)M('Account history unavailable. Try again later.')});
   return()=>{valid=false};
