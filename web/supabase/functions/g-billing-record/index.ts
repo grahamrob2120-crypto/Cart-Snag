@@ -3,7 +3,32 @@ Deno.serve(async req=>{
  if(req.method!=='POST')return new Response(null,{status:405});
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(req.headers.get('x-billing-key')||''));
  if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!=='c1dd0e93d883a6ec4a4928fe0826aafae2d65cfca0fbf5fdbb62019f0df56d12')return new Response(null,{status:403});
- const {app,user,id,plan,interval,status,end}=await req.json();
+ const {app,user,id,plan,interval,status,end,job,order,capture}=await req.json();
+ if(app==='lead'){
+  const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
+  const failure=()=>new Response(null,{status:409});
+  if(!/^[a-f0-9-]{36}$/.test(user)||!/^[a-f0-9-]{36}$/.test(id))return failure();
+  if(status==='create'){
+    const {title,description,location,category,budget}=job;
+    const row={id,customer_id:user,title,description,location,category,budget};
+    const first=await db.from('lead_jobs').insert({...row,status:'open',fee:0});
+    if(first.error){
+      if(first.error.code!=='23505')return failure();
+      const next=await db.from('lead_jobs').insert({...row,fee:2.99,status:'pending'});
+      if(next.error&&next.error.code!=='23505')return failure();
+    }
+  }else if(status==='attach'||status==='publish'){
+    if(!/^[A-Z0-9]+$/.test(order))return failure();
+    let update=db.from('lead_jobs').update(status==='attach'?{order_id:order}:{capture_id:capture,status:'open'})
+     .eq('id',id).eq('customer_id',user).eq('fee',2.99).eq('status','pending');
+    update=status==='attach'?update.is('order_id',null):update.eq('order_id',order);
+    const {error}=await update;
+    if(error)return failure();
+  }else if(status!=='read')return failure();
+  const {data}=await db.from('lead_jobs').select('status,fee,order_id,capture_id').eq('id',id).eq('customer_id',user).single();
+  return data?Response.json(data):failure();
+ }
+
  if(!['meet','cart'].includes(app)||!(/^[a-f0-9-]{36}$/i.test(user)))return new Response(null,{status:400});
  if(status!=='lookup'&&(!/^I-[A-Z0-9]+$/.test(id)||!/^P-[A-Z0-9]+$/.test(plan)||!['pending','active','cancelled','expired','suspended'].includes(status)))return new Response(null,{status:400});
  const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});

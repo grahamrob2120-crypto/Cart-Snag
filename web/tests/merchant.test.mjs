@@ -38,3 +38,30 @@ test('reject unapproved setup charges and currency changes',()=>{
   assert.ok(!matches(plan,item));
  }
 });
+for(const scenario of ['free','paid','retry','wrong currency','wrong amount','wrong job','unapproved']){
+ test('Lead Pro '+scenario,async()=>{
+ const id='00000000-0000-4000-8000-000000000001';
+ let writes=0,captures=0,apiCalls=0;
+ const mock=async(url,init)=>{
+  if(url.endsWith('/user'))return Response.json({id:'customer'});
+  const input=JSON.parse(init.body);
+  if(input.status==='publish'){writes++;return Response.json({status:'open',capture_id:'CAP'})}
+  if(scenario==='free'||scenario==='retry')return Response.json({status:'open',fee:scenario==='free'?0:2.99});
+  return Response.json({status:'pending',fee:2.99,order_id:'ORDER'});
+ };
+ const merchant=async()=>async path=>{
+  apiCalls++;
+  if(path.endsWith('/capture')){captures++;return {}}
+  const amount={currency_code:scenario==='wrong currency'?'USD':'CAD',value:scenario==='wrong amount'?'1.99':'2.99'};
+  return {id:'ORDER',status:captures?'COMPLETED':scenario==='unapproved'?'CREATED':'APPROVED',purchase_units:[{
+    reference_id:scenario==='wrong job'?'different':id,custom_id:id,amount,payments:{captures:[{amount,status:'COMPLETED',id:'CAP'}]}
+  }]};
+ };
+ const {POST}=load('app/api/paypal/jobs/route.ts',{merchant},env,mock);
+ const result=await POST(new Request('https://example.org',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({id,action:scenario==='free'?'create':'capture',job:{title:'job',description:'desc',category:'Other',location:'Regina',budget:null}})}));
+ assert.equal(result.status,['paid','free','retry'].includes(scenario)?200:503);
+ assert.equal(writes,scenario==='paid'?1:0);
+ assert.equal(captures,scenario==='paid'?1:0);
+ if(['free','retry'].includes(scenario))assert.equal(apiCalls,0);
+ });
+}
