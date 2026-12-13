@@ -1,3 +1,5 @@
+import {feed} from '../../../lib/area-feed';
+import {area} from '../../../lib/flyers.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 import { isFoodGroup } from '../../../lib/catalog';
 export const runtime = 'nodejs';
@@ -78,7 +80,8 @@ export async function GET(request: NextRequest) {
     if (safeStore) params.set('store_location', 'ilike.*' + safeStore + '*');
     if (search && !safeSearch) return NextResponse.json({ error: 'Enter a searchable product name' }, { status: 400 });
     if (safeSearch) params.set('product_name', 'ilike.*' + safeSearch + '*');
-    const result = await fetch(url + '/rest/v1/cart_snag_offers?' + params.toString(), { headers: { apikey: anonKey, authorization: token }, cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    if(!near&&!area(country,store))return NextResponse.json({error:'Enter a postal or ZIP code.'},{status:400});
+    const result = near ? await fetch(url + '/rest/v1/cart_snag_offers?' + params.toString(), { headers: { apikey: anonKey, authorization: token }, cache: 'no-store', signal: AbortSignal.timeout(10000) }) : Response.json((await feed(country,store,search,group,false)).offers);
     if (!result.ok) return NextResponse.json({ error: result.status === 401 ? 'Session expired' : 'Offers unavailable', offers: [] }, { status: result.status === 401 ? 401 : 503 });
     const data: unknown = await result.json();
     if (!Array.isArray(data)) return NextResponse.json({ error: 'Invalid offers response', offers: [] }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
@@ -95,6 +98,7 @@ export async function GET(request: NextRequest) {
         isFoodGroup(row.food_group) && (group==='all'||row.food_group === group) && row.currency === (country === 'CA' ? 'CAD' : 'USD') &&
         typeof row.unit_quantity === 'number' && Number.isFinite(row.unit_quantity) && row.unit_quantity > 0;
     });
+    if(request.nextUrl.searchParams.get('sort')==='recent')offers.sort((a,b)=>Date.parse(String(b.verified_at))-Date.parse(String(a.verified_at)));
     return NextResponse.json({ offers:offers.slice(0,50).map(({store_latitude,store_longitude,...item})=>item), message: offers.length ? undefined : 'Unavailable at this time' }, { headers: { 'Cache-Control': 'no-store' } });
   } catch { return NextResponse.json({ error: 'Offers unavailable', offers: [] }, { status: 503 }); }
 }

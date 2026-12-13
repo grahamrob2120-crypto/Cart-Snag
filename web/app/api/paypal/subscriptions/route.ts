@@ -1,3 +1,4 @@
+import {covered,feed} from '../../../../lib/area-feed';
 import {catalog,merchant,matches,record} from '../../../../lib/g-billing';
 export const maxDuration=60;
 export async function POST(request:Request){
@@ -25,6 +26,7 @@ export async function POST(request:Request){
     const profile=await fetch(base+'/rest/v1/dating_members?select=user_id&user_id=eq.'+user,options);
     if(!profile.ok||!(await profile.json()).length)return reply('Create a Meet Market profile first',403);
   }
+  if(!meet&&(typeof body.postal!=='string'||body.postal.length>14||!covered(await feed(body.country,body.postal))))return reply('Choose an area with current offers before subscribing.',409);
   const api=await merchant();
   const details=await api('/v1/billing/plans/'+encodeURIComponent(plan));
   if(details.id!==plan||!matches(details,item))return reply('Membership terms unavailable',503);

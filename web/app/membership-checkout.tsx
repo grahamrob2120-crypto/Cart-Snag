@@ -5,8 +5,8 @@ import { getAuthClient, type AuthConfig } from '../lib/auth-client';
 type Country = 'CA' | 'US';
 
 type Session = { access_token: string };
-export default function MembershipCheckout() {
-  const [country, setCountry] = useState<Country>('CA');
+export default function MembershipCheckout({market}:{market:import('./page').Market}) {
+  const {country,switchCountry:setCountry}=market;
   const [annual,setAnnual] = useState(false);
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [email, setEmail] = useState('');
@@ -65,7 +65,9 @@ export default function MembershipCheckout() {
     } catch { setMessage('Sign out failed. Please try again.'); }
     finally { setBusy(false); }
   }
-  const canCheckout = config?.checkoutEnabled && config.plans?.[annual ? 'CAAnnual' : country];
+  const [confirmed,setConfirmed]=useState('');
+  const selection=country+'-'+market.postal;
+  const canCheckout = confirmed===selection && market.available && config?.checkoutEnabled && config.plans?.[annual && country==='CA' ? 'CAAnnual' : country];
   async function checkout() {
     if (!session || !canCheckout || busy) return;
     setBusy(true); setMessage('');
@@ -76,7 +78,7 @@ export default function MembershipCheckout() {
       const response = await fetch('/api/paypal/subscriptions', {
         method: 'POST', signal: AbortSignal.timeout(30000),
         headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ country, interval: annual ? 'annual' : 'monthly' }),
+        body: JSON.stringify({ country, postal:market.postal, interval: country==='CA' && annual ? 'annual' : 'monthly' }),
       });
       const result: { approveUrl?: string; error?: string } = await response.json();
       if (!response.ok || !result.approveUrl) throw Error(result.error || 'Checkout unavailable');
@@ -100,7 +102,9 @@ export default function MembershipCheckout() {
       <button type="button" disabled={!config || busy} onClick={() => void resetPassword()} className="text-left text-sm underline disabled:opacity-50">Forgot password?</button>
     </form>}
     {session && <button type="button" disabled={busy} onClick={() => void signOut()} className="mt-3 text-sm underline">Sign out</button>}
-    <button type="button" disabled={!session || !canCheckout || busy} onClick={() => void checkout()} className="mt-5 block w-full rounded-full bg-gradient-to-b from-[#fff1a4] to-[#d89d10] px-8 py-3 font-black text-[#07194c] disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Working…' : canCheckout ? 'Continue to PayPal' : 'PayPal checkout — activation pending'}</button>
-    <p role="status" aria-live="polite" className="mt-3 text-sm text-[#ffe28b]">{message || (!canCheckout ? 'Payments are disabled until secure billing verification is complete. No payment will be collected.' : 'PayPal will confirm your recurring charge before approval.')}</p>
+    <a href="#coverage" className="mt-4 block font-bold underline">Check flyer coverage · {market.postal||'Choose your area'}</a>
+    {market.available&&<label className="mt-3 block"><input type="checkbox" checked={confirmed===selection} onChange={e=>setConfirmed(e.target.checked?selection:'')}/> I shop in the {market.postal.toLowerCase()==='regina'?'Regina S4P 3Y2':market.postal.toUpperCase()} flyer area. I understand these are advertised prices and store stock may vary.</label>}
+    <button type="button" disabled={!session || !canCheckout || busy} onClick={() => void checkout()} className="mt-5 block w-full rounded-full bg-gradient-to-b from-[#fff1a4] to-[#d89d10] px-8 py-3 font-black text-[#07194c] disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Working…' : canCheckout ? 'Continue to PayPal' : market.available?'Confirm your flyer area':'Check local coverage before paying'}</button>
+    <p role="status" aria-live="polite" className="mt-3 text-sm text-[#ffe28b]">{message || (!canCheckout ? market.available?'Confirm your area and sign in before paying.':'Check for current offers in all five food groups before subscribing.' : 'PayPal will confirm your recurring charge before approval.')}</p>
   </div>;
 }
