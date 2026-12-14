@@ -1,5 +1,5 @@
 'use client';
-import {useState,useEffect} from 'react';
+import {useState,useEffect,useRef} from 'react';
 import WeeklyFlyers from './weekly-flyers';
 import MembershipCheckout from './membership-checkout';
 import VerifiedOffers from './verified-offers';
@@ -15,14 +15,57 @@ export type Market={group:string;setGroup:(g:string)=>void;country:'CA'|'US';pos
 export default function Home() {
  const [country,setCountry]=useState<'CA'|'US'>('CA');
  const [group,setGroup]=useState('all');
- const [postal,setPostal]=useState('Regina');
+ const [postal,writePostal]=useState('');
+ const [locating,setLocating]=useState(false);
+ const [locationNote,setLocationNote]=useState('');
+ const attempt=useRef(0);
+ function setPostal(value:string){
+   attempt.current++;
+   setLocating(false);
+   setLocationNote('');
+   writePostal(value);
+ }
+ async function locate(){
+   if(!navigator.geolocation){setLocationNote('Location is unavailable. Enter your postal or ZIP code.');return}
+   const id=++attempt.current;
+   setLocating(true);
+   setLocationNote('Finding your shopping area…');
+   writePostal('');
+   setCoverage(null);
+   try{
+     const {coords}=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:12000,maximumAge:0}));
+     if(id!==attempt.current)return;
+     if(!Number.isFinite(coords.accuracy)||coords.accuracy>3000)throw Error();
+     const params=new URLSearchParams({latitude:coords.latitude.toFixed(3),longitude:coords.longitude.toFixed(3),localityLanguage:'en'});
+     const response=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?'+params,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8500)});
+     if(!response.ok)throw Error();
+     const result=await response.json();
+     if(id!==attempt.current)return;
+     const region=result.countryCode;
+     if(region!=='CA'&&region!=='US'){setLocationNote('Location could not be matched to Canada or the US. Select your country and enter your code.');return}
+     const code=String(result.postcode??'').toUpperCase().replace(/\s/g,'');
+     const valid=region==='CA'?/^[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ]\d[ABCEGHJKLMNPRSTVWXYZ]\d$/.test(code):/^\d{5}(-\d{4})?$/.test(code);
+     setCountry(region);
+     if(!valid){
+       const prefix=region==='CA'&&/^[A-Z]\d[A-Z]$/.test(code)?code:'';
+       writePostal(prefix);
+       setLocationNote(prefix?'Complete your postal code with the last three characters.':'Enter your full postal or ZIP code to see local flyers.');
+       return
+     }
+     const value=region==='US'?code.slice(0,5):code.slice(0,3)+' '+code.slice(3);
+     writePostal(value);
+     setLocationNote('Estimated area · '+value+' · Edit the code if needed.');
+   }catch(error){
+     if(id===attempt.current)setLocationNote((error&&typeof error==='object'&&'code' in error&&error.code===1?'Location permission denied.':'Location lookup unavailable.')+' Enter your postal or ZIP code.');
+   }finally{if(id===attempt.current)setLocating(false)}
+ }
  const [coverage,setCoverage]=useState<{key:string;counts:Record<string,number>;total:number;available:boolean;checked:string|null;error?:string}|null>(null);
  const key=country+postal;
  const active=coverage?.key===key?coverage:null;
  function switchCountry(next:'CA'|'US'){if(next!==country){setCountry(next);setPostal('');setCoverage(null)}}
  const market={group,setGroup,country,postal,switchCountry,setPostal,available:!!active?.available};
  useEffect(()=>{
-  if(!postal.trim())return;
+  if(!postal.trim()||/^[a-z]\d[a-z]$/i.test(postal.trim()))return;
   const controller=new AbortController();
   const id=setTimeout(async()=>{
    try{
@@ -59,6 +102,11 @@ export default function Home() {
         <a href="#verified-offers" onClick={()=>{setGroup('all');document.querySelector<HTMLInputElement>('#verified-offers input[type=search]')?.focus({preventScroll:true})}} className="col-span-2 flex items-center justify-between rounded-full border-2 border-yellow-400 bg-white pl-4 text-sm text-[#324569] sm:col-span-1">Search groceries by name <strong className="rounded-full bg-gradient-to-b from-yellow-100 to-yellow-500 px-4 py-3 text-[#051853]">Search deals</strong></a>
         <label className="text-xs font-bold">{country==='CA'?'Postal code or city':'ZIP code'}<input className="block w-full rounded-lg bg-white p-2 text-sm text-[#051853]" value={postal} maxLength={14} autoComplete="postal-code" placeholder={country==='CA'?'S4P 3Y2':'10001'} onChange={e=>setPostal(e.target.value)}/></label>
         <label className="text-xs font-bold">Shop in<select className="block w-full rounded-lg bg-white p-2 text-sm text-[#051853]" value={country} onChange={e=>switchCountry(e.target.value as 'CA'|'US')}><option value="CA">Canada · CAD</option><option value="US">USA · USD</option></select></label>
+        <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+          <button type="button" aria-describedby="location-privacy" onClick={locate} disabled={locating} className="rounded-full bg-yellow-300 px-5 py-2 text-sm font-black text-blue-950 disabled:opacity-70">{locating?'Locating…':'Use my location'}</button>
+          <p id="location-privacy" className="max-w-2xl">Optional one-time lookup. BigDataCloud receives your rounded location and IP address to find your area and improve its location data. Flipp receives your postal or ZIP code for flyers. You can enter your code manually instead.</p>
+          <p role="status" className="font-bold text-yellow-200">{locationNote}</p>
+        </div>
       </div>
       <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 border-y-2 border-[#ffd258] px-3 py-3 text-sm font-bold"><a className="text-yellow-300" href="#deals-heading">Today’s Deals</a><a href="#food-groups">Shop by Food Group</a><a href="#verified-offers">Grocery Prices</a><a href="#travel-calculator">Travel Savings</a><a href="#giveaway-heading">Loyalty Jackpot</a><a href="#savings-engine">How It Works</a></nav>
     </header>
@@ -66,7 +114,7 @@ export default function Home() {
       <section aria-labelledby="deals-heading" className="rounded-2xl border-2 border-[#dfa72b] bg-[radial-gradient(ellipse_at_top,#155bea,#031652_65%)] p-4">
         <h2 id="deals-heading" className="text-center font-serif text-3xl font-black italic text-[#ffde74] drop-shadow-md sm:text-5xl">Hottest Deals of the Day</h2>
         <div className="text-center text-xs">
-          <p role="status" className="mt-3 font-bold">{!postal.trim()?'Enter your area.':!active?'Checking current flyers…':active.error||((postal.trim().toLowerCase()==='regina'?'Regina sample · S4P 3Y2':postal.toUpperCase())+' · '+active.total+' current listings in our sample'+(active.checked?' · checked '+new Date(active.checked).toLocaleString():'') )}</p>
+          <p role="status" className="mt-3 font-bold">{!postal.trim()||/^[a-z]\d[a-z]$/i.test(postal.trim())?'Enter your full postal or ZIP code.':!active?'Checking current flyers…':active.error||((postal.trim().toLowerCase()==='regina'?'Regina sample · S4P 3Y2':postal.toUpperCase())+' · '+active.total+' current listings in our sample'+(active.checked?' · checked '+new Date(active.checked).toLocaleString():'') )}</p>
           <p className="mt-2 text-sm">Flipp uses your area to find advertised prices. Check local availability before travelling.</p>
         </div>
         <div id="food-groups" className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
