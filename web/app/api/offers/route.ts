@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
   try {
     const now = Date.now();
     const recent = new Date(now - 24 * 60 * 60 * 1000).toISOString();
-    const params = new URLSearchParams({ verified_at: 'gte.' + recent, availability:'eq.verified',currency:country==='CA'?'eq.CAD':'eq.USD',price_minor:'gt.0',select: 'id,country,availability,store_latitude,store_longitude,retailer,store_location,product_name,food_group,currency,price_minor,unit_quantity,unit_label,source_url,verified_at,expires_at', country: 'eq.' + country, expires_at: 'gt.' + new Date().toISOString(), order: request.nextUrl.searchParams.get('sort')==='recent'?'verified_at.desc,id.asc':'price_minor.asc,id.asc', limit: '500' });
+    const params = new URLSearchParams({ verified_at: 'gte.' + recent, availability:'eq.verified',currency:country==='CA'?'eq.CAD':'eq.USD',price_minor:'gt.0',select: 'id,country,availability,store_latitude,store_longitude,retailer,store_location,product_name,food_group,currency,price_minor,unit_quantity,unit_label,source_url,verified_at,expires_at', country: 'eq.' + country, expires_at: 'gt.' + new Date().toISOString(), order: request.nextUrl.searchParams.get('sort')==='recent'?'verified_at.desc,id.asc':'price_minor.asc,id.asc', limit: '1000' });
     params.append('verified_at','lte.'+new Date(now).toISOString());
     if(group!=='all') params.set('food_group','eq.'+group);
     const coords=request.headers.get('x-shopping-area');
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
     if (safeSearch) params.set('product_name', 'ilike.*' + safeSearch + '*');
     if(!near&&!area(country,store))return NextResponse.json({error:'Enter a postal or ZIP code.'},{status:400});
     const remote=near?null:await feed(country,store,search,group,false);
-    const catalog=Array.isArray(remote?.catalog)?remote.catalog.filter((x:{name:string;url:string})=>typeof x?.name==='string'&&typeof x.url==='string'&&x.url.startsWith('https://www.walmart.ca/en/ip/')).slice(0,80):[];
+    const catalog=Array.isArray(remote?.catalog)?remote.catalog.filter((x:{name:string;url:string})=>typeof x?.name==='string'&&typeof x.url==='string'&&x.url.startsWith('https://www.walmart.ca/en/ip/')):[];
     const result = near ? await fetch(url + '/rest/v1/cart_snag_offers?' + params.toString(), { headers: { apikey: anonKey, authorization: token }, cache: 'no-store', signal: AbortSignal.timeout(10000) }) : Response.json(remote.offers);
     if (!result.ok) return NextResponse.json({ error: result.status === 401 ? 'Session expired' : 'Offers unavailable', offers: [] }, { status: result.status === 401 ? 401 : 503 });
     const data: unknown = await result.json();
