@@ -108,7 +108,7 @@ export default function Home() {
           <p role="status" className="font-bold text-yellow-200">{locationNote}</p>
         </div>
       </div>
-      <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 border-y-2 border-[#ffd258] px-3 py-3 text-sm font-bold"><a className="text-yellow-300" href="#deals-heading">Today’s Deals</a><a href="#food-groups">Shop by Food Group</a><a href="#verified-offers">Grocery Prices</a><a href="#travel-calculator">Travel Savings</a><a href="#giveaway-heading">Loyalty Jackpot</a><a href="#savings-engine">How It Works</a></nav>
+      <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 border-y-2 border-[#ffd258] px-3 py-3 text-sm font-bold"><a className="text-yellow-300" href="#deals-heading">Today’s Deals</a><a href="#food-groups">Shop by Food Group</a><a href="#verified-offers">Grocery Prices</a><a href="#travel-calculator">Travel Savings</a><a href="#membership-signin" onClick={e=>{if(document.getElementById("receipts")){e.preventDefault();document.getElementById("receipts")?.scrollIntoView()}}}>Receipt Tracker</a><a href="#giveaway-heading">Loyalty Jackpot</a><a href="#savings-engine">How It Works</a></nav>
     </header>
     <div className="mx-auto max-w-7xl px-3 py-4 text-white">
       <section aria-labelledby="deals-heading" className="rounded-2xl border-2 border-[#dfa72b] bg-[radial-gradient(ellipse_at_top,#155bea,#031652_65%)] p-4">
@@ -126,7 +126,7 @@ export default function Home() {
             <span className="mt-3 rounded-full border border-[#f8df7c] bg-gradient-to-b from-[#fff1a4] to-[#e8ac12] px-3 py-2 text-center text-xs font-black text-[#09194c]"><a href="#verified-offers" onClick={()=>setGroup(g.name.toLowerCase())}>View deals ↓</a></span>
           </article>)}
         </div>
-        <p className="mt-6 text-center text-xs text-[#f1dc9b]">These five groups are highlights. Members can search all departments, including household products. Flipp flyer listings vary by area. Regular shelf prices are not available for every item.</p>
+        <p className="mt-5 text-center font-bold text-yellow-200">Keep your grocery receipts. Log each trip in Receipt Tracker to see your yearly food spending.</p><p className="mt-6 text-center text-xs text-[#f1dc9b]">These five groups are highlights. Members can search all departments, including household products. Flipp flyer listings vary by area. Regular shelf prices are not available for every item.</p>
       </section>
       <section id="savings-engine" aria-labelledby="savings-engine-title" className="mt-8 overflow-hidden rounded-[24px] border-[3px] border-[#e9ba4e] bg-gradient-to-br from-[#103ca2] via-[#09266c] to-[#03123e] px-5 py-8 shadow-[0_12px_28px_rgba(0,0,0,.35)] sm:px-9">
         <div className="flex flex-wrap items-center justify-between gap-5">
