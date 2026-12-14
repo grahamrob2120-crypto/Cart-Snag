@@ -88,7 +88,7 @@ export default function Home() {
           <img src="/cart-snag-original-mascot.webp" alt="Cart Snag Bandit racing away with groceries" width={1536} height={1024} className="w-full" />
           <div className="p-3 text-center">
             <h1 className="text-[clamp(2rem,6vw,5.6rem)] font-black uppercase italic leading-[.85] tracking-tighter text-[#ffda52] drop-shadow-[2px_4px_1px_#041348]">Cart <span className="block text-white">Snag</span></h1>
-            <a href="#giveaway-heading" className="mt-4 inline-block rounded-2xl border-2 border-[#ffda52] bg-[#051961] px-3 py-2 text-xs font-black uppercase italic text-[#ffdf72] md:text-xl">Loyalty Jackpot<br/>Giveaway</a>
+            <a href="#giveaway-heading" className="mt-4 inline-block rounded-2xl border-2 border-[#ffda52] bg-[#051961] px-3 py-2 text-xs font-black uppercase italic text-[#ffdf72] md:text-xl">Loyalty Jackpot<br/>Coming soon</a>
           </div>
           <div className="hidden p-4 text-center sm:block">
             <p className="text-lg font-bold italic">Membership from</p>
@@ -126,7 +126,7 @@ export default function Home() {
             <span className="mt-3 rounded-full border border-[#f8df7c] bg-gradient-to-b from-[#fff1a4] to-[#e8ac12] px-3 py-2 text-center text-xs font-black text-[#09194c]"><a href="#verified-offers" onClick={()=>setGroup(g.name.toLowerCase())}>View deals ↓</a></span>
           </article>)}
         </div>
-        <p className="mt-5 text-center font-bold text-yellow-200">Keep your grocery receipts. Log each trip in Receipt Tracker to see your yearly food spending.</p><p className="mt-6 text-center text-xs text-[#f1dc9b]">These five groups are highlights. Members can search all departments, including household products. Flipp flyer listings vary by area. Regular shelf prices are not available for every item.</p>
+        <p className="mt-5 text-center font-bold text-yellow-200">Keep your grocery receipts. Enter each trip manually in Receipt Tracker to see your monthly and yearly food spending.</p><p className="mt-6 text-center text-xs text-[#f1dc9b]">These five groups are highlights. Members can search all departments, including household products. Flipp flyer listings vary by area. Regular shelf prices are not available for every item.</p>
       </section>
       <section id="savings-engine" aria-labelledby="savings-engine-title" className="mt-8 overflow-hidden rounded-[24px] border-[3px] border-[#e9ba4e] bg-gradient-to-br from-[#103ca2] via-[#09266c] to-[#03123e] px-5 py-8 shadow-[0_12px_28px_rgba(0,0,0,.35)] sm:px-9">
         <div className="flex flex-wrap items-center justify-between gap-5">
@@ -163,14 +163,14 @@ export default function Home() {
           </div>
         </div>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#f4e8bd]">Confirm your recurring price and currency before approving in PayPal.</p>
-        <div className="mx-auto mt-6 flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 sm:flex-row"><img src="/cart-snag-original-mascot.webp" alt="Cart Snag Bandit mascot with groceries" width={180} height={120} className="w-40 rounded-xl border border-[#f5d77b] object-cover" /><div className="text-left"><p className="text-lg font-black text-[#ffe28b]">Bandit says: save more on groceries!</p><p className="mt-2 text-sm text-white">Membership provides area flyer searches. Some products have only a retailer link. Regular prices and stock are not guaranteed. Your membership will be activated only after payment confirmation.</p></div></div><MembershipCheckout market={market} />
+        <div className="mx-auto mt-6 flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 sm:flex-row"><img src="/cart-snag-original-mascot.webp" alt="Cart Snag Bandit mascot with groceries" width={180} height={120} className="w-40 rounded-xl border border-[#f5d77b] object-cover" /><div className="text-left"><p className="text-lg font-black text-[#ffe28b]">Bandit says: save more on groceries!</p><p className="mt-2 text-sm text-white">Membership provides area flyer searches. Some products have only a retailer link. Regular prices and stock are not guaranteed. Your membership will be activated only after payment confirmation. Subscriptions renew automatically until cancelled through PayPal.</p></div></div><MembershipCheckout market={market} />
       </section>
       <section aria-labelledby="giveaway-heading" className="mt-8 rounded-2xl border-2 border-[#d9ad37] bg-[#09266c] p-6 text-center">
         <p className="text-sm font-bold uppercase tracking-widest text-[#f8d76e]">G SOFTWARE DEVELOPMENTS</p>
         <h2 id="giveaway-heading" className="mt-2 font-serif text-3xl font-bold text-[#f8d76e]">Cart Snag Loyalty Jackpot Giveaway</h2>
         <div aria-label="Every membership grows the pot" className="mt-4 flex items-center justify-center gap-2 text-4xl font-black text-[#f8d76e]"><span>P</span><span aria-label="pot of gold" role="img" className="relative inline-flex h-16 w-20 items-center justify-center rounded-[50%] border-[5px] border-[#ffe59c] bg-gradient-to-br from-[#ffefad] via-[#efb72e] to-[#9d5d0c] text-[#422608] shadow-[inset_0_3px_7px_#fff4b5,0_6px_10px_#06163c]"><span className="absolute -top-3 h-5 w-16 rounded-[50%] border-4 border-[#ffe59c] bg-[#c78313]"></span><span className="relative z-10 text-3xl font-black">$</span></span><span>T</span></div>
         <p className="mt-2 text-xl font-bold">A member-funded reward, designed to help someone who needs it.</p>
-        <p className="mt-3 text-sm font-semibold text-white">Verified jackpot balance: pending payment integration</p>
+        <p className="mt-3 text-sm font-semibold text-white">Coming soon · No active giveaway or prize balance</p>
         <p className="mt-2 text-sm text-[#f8e4a7]">Cart Snag membership: $0.99 CAD/month or $10.99 CAD/year in Canada or $1.19 USD/month in the United States. Jackpot funding terms are under review and will be published before launch. One eligible recipient receives the available fund balance when an award is made.</p>
         <p className="mt-3 text-xs text-[#eadba7]">The live counter will activate only after verified payment, refund and allocation records are connected. Award eligibility and selection rules will be published before launch. Awards are based on eligibility and confidential hardship assessment, not a random draw. Recipient assessment is confidential, and sharing an award publicly is never required.</p>
       </section>
