@@ -80,12 +80,16 @@ export default function Home() {
     <header className="bg-[#031550] text-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-xs font-black">
         <span className="text-[#ffda64]">G SOFTWARE DEVELOPMENTS</span>
-        <p className="hidden italic text-[#ffe299] md:block">Created for the people. Founded by the people. Built to serve the people.</p>
         <a className="rounded-full bg-gradient-to-b from-[#fff199] to-[#eaa315] px-5 py-2 text-[#07194d]" href="#membership">Join now</a>
       </div>
+      <p aria-label="Our oath" className="border-t border-[#ffda52]/40 px-3 py-4 text-center text-[clamp(1.1rem,2.25vw,2rem)] font-black leading-tight tracking-tight">
+        <span className="block lg:inline">Created for the people.</span>{" "}
+        <span className="block lg:inline">Founded by the people.</span>{" "}
+        <span className="block text-[#ffda52] lg:inline">Built to serve the people.</span>
+      </p>
       <div className="border-y-2 border-[#ffd158] bg-[radial-gradient(ellipse_at_center,#1267dc,#08298f_50%,#020d41)]">
         <div className="mx-auto grid max-w-7xl grid-cols-[46%_54%] items-center sm:grid-cols-[42%_35%_23%]">
-          <img src="/cart-snag-original-mascot.webp" alt="Cart Snag Bandit racing away with groceries" width={1536} height={1024} className="w-full" />
+          <img src="/cart-snag-activist.webp" alt="Grocery affordability activist holding a megaphone and fresh groceries" width={1536} height={1024} className="w-full self-end px-2 pt-3" />
           <div className="p-3 text-center">
             <h1 className="text-[clamp(2rem,6vw,5.6rem)] font-black uppercase italic leading-[.85] tracking-tighter text-[#ffda52] drop-shadow-[2px_4px_1px_#041348]">Cart <span className="block text-white">Snag</span></h1>
             <a href="#giveaway-heading" className="mt-4 inline-block rounded-2xl border-2 border-[#ffda52] bg-[#051961] px-3 py-2 text-xs font-black uppercase italic text-[#ffdf72] md:text-xl">Loyalty Jackpot<br/>Coming soon</a>
@@ -163,7 +167,7 @@ export default function Home() {
           </div>
         </div>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#f4e8bd]">Confirm your recurring price and currency before approving in PayPal.</p>
-        <div className="mx-auto mt-6 flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 sm:flex-row"><img src="/cart-snag-original-mascot.webp" alt="Cart Snag Bandit mascot with groceries" width={180} height={120} className="w-40 rounded-xl border border-[#f5d77b] object-cover" /><div className="text-left"><p className="text-lg font-black text-[#ffe28b]">Bandit says: save more on groceries!</p><p className="mt-2 text-sm text-white">Membership provides area flyer searches. Some products have only a retailer link. Regular prices and stock are not guaranteed. Your membership will be activated only after payment confirmation. Subscriptions renew automatically until cancelled through PayPal.</p></div></div><MembershipCheckout market={market} />
+        <div className="mx-auto mt-6 flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-[#f5d77b] bg-[#041950] p-5 sm:flex-row"><img src="/cart-snag-activist.webp" alt="" width={180} height={120} className="w-40 rounded-xl border border-[#f5d77b] object-cover" /><div className="text-left"><p className="text-lg font-black text-[#ffe28b]">Everyone deserves affordable groceries.</p><p className="mt-2 text-sm text-white">Membership provides area flyer searches. Some products have only a retailer link. Regular prices and stock are not guaranteed. Your membership will be activated only after payment confirmation. Subscriptions renew automatically until cancelled through PayPal.</p></div></div><MembershipCheckout market={market} />
       </section>
       <section aria-labelledby="giveaway-heading" className="mt-8 rounded-2xl border-2 border-[#d9ad37] bg-[#09266c] p-6 text-center">
         <p className="text-sm font-bold uppercase tracking-widest text-[#f8d76e]">G SOFTWARE DEVELOPMENTS</p>
