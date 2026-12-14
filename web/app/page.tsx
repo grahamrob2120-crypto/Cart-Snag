@@ -41,12 +41,13 @@ export default function Home() {
         <span className="rounded-lg border border-[#e9b940] px-4 py-2 text-sm"><a href="#coverage">Change area · {country}</a></span>
       </div>
     </header>
-    <nav className="mx-auto flex max-w-7xl flex-wrap justify-between gap-5 border-b-4 border-[#d5a735] px-5 py-4 text-sm font-bold text-[#f9e6ad]"><span>Shop by Food Group</span><span className="text-white">Hottest Deals</span><span>Beat Our Price</span><span>Grocery Prices</span><span>My Savings</span></nav>
+    <nav className="mx-auto flex max-w-7xl flex-wrap justify-center gap-x-6 gap-y-2 border-b-2 border-[#d5a735] px-4 py-3 text-sm font-bold text-[#f9e6ad]"><a href="#food-groups">Shop by Food Group</a><a href="#deals-heading">Hottest Deals</a><a href="#verified-offers">Grocery Prices</a><a href="#travel-calculator">Travel Savings</a><a href="#membership">Membership</a></nav>
     <div className="mx-auto max-w-7xl px-5 py-8">
       <section aria-labelledby="deals-heading" className="overflow-hidden rounded-[24px] border-4 border-[#d6a02a] bg-[radial-gradient(ellipse_at_top,#1056dc_0%,#082780_42%,#020d42_100%)] px-4 pb-8 pt-7 shadow-[0_12px_35px_rgba(0,0,0,.4)] sm:px-7">
-        <h2 id="deals-heading" className="text-center font-serif text-4xl font-black italic tracking-tight text-[#ffe28b] drop-shadow-[3px_4px_2px_#06113b] sm:text-6xl">Today’s Grocery Flyers</h2>
-        <p className="mx-auto mt-4 max-w-2xl rounded-xl border-2 border-[#ffe7a2] bg-gradient-to-b from-[#fff2ac] via-[#ffcc39] to-[#c58709] px-5 py-3 text-center text-xl font-black uppercase tracking-wide text-[#07194d] shadow-[0_5px_0_#714500] sm:text-3xl">THE DAILY DEALS EDITION</p>
-        <p className="mt-5 text-center text-sm font-semibold text-[#fff0bd]">Find current advertised prices by postal or ZIP code.</p><div className="mx-auto mt-6 flex max-w-4xl flex-col items-center gap-5 rounded-2xl border-2 border-[#f3ce6e] bg-[#041950]/80 p-5 text-center sm:flex-row sm:text-left"><img src="/cart-snag-raccoon.svg" alt="Bandit, the happy Cart Snag raccoon pushing a cart full of groceries" width={480} height={320} className="aspect-[3/2] w-full max-w-[320px] shrink-0 rounded-xl border border-[#f3ce6e] object-cover" /><div><p className="text-2xl font-black italic text-[#ffe28b] sm:text-4xl">SO CHEAP! I THOUGHT I STOLE IT!</p><p className="mt-2 text-sm text-white">Find better grocery prices without wasting money getting there.</p></div></div>
+        <div className="grid items-center gap-5 md:grid-cols-[1fr_32%]"><div>        <h2 id="deals-heading" className="text-center font-serif text-4xl font-black italic tracking-tight text-[#ffe28b] drop-shadow-[3px_4px_2px_#06113b] sm:text-6xl">Hottest Deals of the Day</h2>
+        <p className="mx-auto mt-4 max-w-2xl rounded-xl border-2 border-[#ffe7a2] bg-gradient-to-b from-[#fff2ac] via-[#ffcc39] to-[#c58709] px-5 py-2 text-center text-xl font-black uppercase tracking-wide text-[#07194d] shadow-[0_5px_0_#714500] sm:text-xl">Today’s Grocery Flyers</p>
+        <p className="mt-4 text-center text-sm text-white">Check your area for current advertised prices.</p></div>
+        <img src="/cart-snag-original-mascot.webp" alt="Bandit racing away with groceries. So cheap! I thought I stole it!" width={1536} height={1024} className="mx-auto w-full max-w-[340px] rounded-2xl border-2 border-[#f3ce6e]" /></div>
         <div id="coverage" className="mt-6 rounded-xl bg-white p-5 text-[#07194c]">
           <h3 className="text-xl font-black">Check your flyer area before joining</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -56,9 +57,9 @@ export default function Home() {
           <p role="status" className="mt-3 font-bold">{!postal.trim()?'Enter your area.':!active?'Checking current flyers…':active.error||((postal.trim().toLowerCase()==='regina'?'Regina sample · S4P 3Y2':postal.toUpperCase())+' · '+active.total+' current listings in our sample'+(active.checked?' · checked '+new Date(active.checked).toLocaleString():'') )}</p>
           <p className="mt-2 text-sm">Your postal or ZIP code goes to Flipp to find advertised prices. Flyer coverage varies by area. Check package size, store participation and stock before travelling.</p>
         </div>
-        <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <div id="food-groups" className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {groups.map(g=><article key={g.name} className="flex min-h-72 flex-col overflow-hidden rounded-2xl border-[3px] border-[#e8ba4c] bg-gradient-to-b from-white to-[#e9edf7] p-3 text-[#07194d] shadow-[0_8px_0_#5e400c,0_12px_18px_rgba(0,0,0,.35)]">
-            <div className="relative h-40 overflow-hidden rounded-xl bg-[#dce3ef]"><img src={g.photo} alt={g.detail} loading="lazy" className="h-full w-full object-cover" /><div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07194d]/90 to-transparent px-3 pb-2 pt-8 text-xs font-bold uppercase tracking-wider text-white">THE DAILY EDIT</div></div>
+            <div className="relative h-40 overflow-hidden rounded-xl bg-[#dce3ef]"><img src={g.photo} alt={g.detail} loading="lazy" className="h-full w-full object-cover" /><div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07194d]/90 to-transparent px-3 pb-2 pt-8 text-xs font-bold uppercase tracking-wider text-white">Grocery flyers</div></div>
             <h3 className="mt-3 text-lg font-black">{g.name}</h3>
             <p className="mt-1 text-xs font-medium text-[#485477]">{country==='CA'?'Canada · CAD':'United States · USD'}</p>
             <p className="mt-auto pt-5 text-base font-extrabold">{active?.counts?.[g.name.toLowerCase()] ? active.counts[g.name.toLowerCase()]+' flyer listings' : 'Unavailable at this time'}</p>
@@ -86,11 +87,7 @@ export default function Home() {
       <WeeklyFlyers />
       <VerifiedOffers market={market} />
       <div id="travel-calculator" className="scroll-mt-6"><TravelCalculator /></div>
-      <section aria-labelledby="groups-heading" className="mt-8 rounded-2xl border-t-2 border-[#d6a02a] pt-5">
-        <h2 id="groups-heading" className="text-center font-serif text-3xl font-black italic text-[#ffe28b] sm:text-4xl">Shop by Food Group</h2>
-        <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">{groups.map(g=><li key={g.name} className="rounded-2xl border-[3px] border-[#e5ae34] bg-gradient-to-b from-[#0a3caa] to-[#04144d] p-4 text-center text-lg font-bold shadow-[0_5px_0_#60410e]"><span className="block overflow-hidden rounded-xl"><img src={g.photo} alt="" loading="lazy" className="mb-3 h-24 w-full object-cover" /></span>{g.name}</li>)}</ul>
-      </section>
-      <section aria-label="Cart Snag membership" className="mt-8 rounded-2xl border-2 border-[#f5d77b] bg-gradient-to-r from-[#092a86] to-[#07194c] p-6 text-center">
+      <section id="membership" aria-label="Cart Snag membership" className="mt-8 rounded-2xl border-2 border-[#f5d77b] bg-gradient-to-r from-[#092a86] to-[#07194c] p-6 text-center">
         <p className="text-sm font-bold uppercase tracking-[.2em] text-[#ffe28b]">More savings. Less spending.</p>
         <h2 className="mt-2 text-3xl font-black text-white">Your grocery savings membership</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
