@@ -87,6 +87,8 @@ export async function GET(request: NextRequest) {
     if (!result.ok) return NextResponse.json({ error: result.status === 401 ? 'Session expired' : 'Offers unavailable', offers: [] }, { status: result.status === 401 ? 401 : 503 });
     const data: unknown = await result.json();
     if (!Array.isArray(data)) return NextResponse.json({ error: 'Invalid offers response', offers: [] }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    // On-demand flyer rows are stamped while the upstream request is in flight.
+    const receivedAt = Date.now();
     const offers = data.filter((offer): offer is Record<string, unknown> => {
       if (!offer || typeof offer !== 'object') return false;
       const row = offer as Record<string, unknown>;
@@ -95,7 +97,7 @@ export async function GET(request: NextRequest) {
       const expiry = typeof row.expires_at === 'string' ? Date.parse(row.expires_at) : NaN;
       let validSource = false;
       try { const parsed = new URL(source); validSource = parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password; } catch { /* invalid source */ }
-      return row.country===country && row.availability==='verified' && (!near||near(row.store_latitude,row.store_longitude)) && validSource && Number.isFinite(expiry) && expiry > now && Number.isFinite(verified) && verified >= now - 86400000 && verified <= now &&
+      return row.country===country && row.availability==='verified' && (!near||near(row.store_latitude,row.store_longitude)) && validSource && Number.isFinite(expiry) && expiry > receivedAt && Number.isFinite(verified) && verified >= receivedAt - 86400000 && verified <= receivedAt &&
         typeof row.price_minor === 'number' && Number.isSafeInteger(row.price_minor) && row.price_minor > 0 &&
         (isFoodGroup(row.food_group)||row.food_group==='grocery'||row.food_group==='household') && (group==='all'||row.food_group === group) && row.currency === (country === 'CA' ? 'CAD' : 'USD') &&
         typeof row.unit_quantity === 'number' && Number.isFinite(row.unit_quantity) && row.unit_quantity > 0;
