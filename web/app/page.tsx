@@ -12,10 +12,27 @@ const groups = [
   {name:'Grains',photo:'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=720&q=85',detail:'Bread and pantry grains'},
 ] as const;
 export type Market={group:string;setGroup:(g:string)=>void;country:'CA'|'US';postal:string;switchCountry:(next:'CA'|'US')=>void;setPostal:(v:string)=>void;available:boolean};
+const cityDirectory = ["Regina SK S4P3Y2|Saskatoon SK S7K0J5|Toronto ON M5H2N2|Montréal QC H2Y1C6|Vancouver BC V5Y1V4|Calgary AB T2P2M5|Edmonton AB T5J2R7|Winnipeg MB R3B1B9|Ottawa ON K1P1J1|Québec City QC G1R4S9|Hamilton ON L8P4Y5|Kitchener ON N2G4G7|Waterloo ON N2J4A8|Cambridge ON N1R5W8|London ON N6B1Z2|Windsor ON N9A6S1|Oshawa ON L1H3Z7|Mississauga ON L5B3C1|Brampton ON L6Y4R2|Markham ON L3R9W3|Vaughan ON L6A1T1|Richmond Hill ON L4B3P4|Oakville ON L6J5A6|Burlington ON L7R3Z6|Barrie ON L4M4T5|Guelph ON N1H3A1|Kingston ON K7L2Z3|Sudbury ON P3A5P3|Thunder Bay ON P7E5V3|St. Catharines ON L2R7C2|Niagara Falls ON L2E6X5|Peterborough ON K9H3R9|Brantford ON N3T2J2|Gatineau QC J8X3Y9|Laval QC H7V2Z6|Longueuil QC J4N1A2|Sherbrooke QC J1H5H9|Trois-Rivières QC G9A5H3|Saguenay QC G7H1S2|Lévis QC G6V4J8|Victoria BC V8W1P6|Surrey BC V3T1V8|Burnaby BC V5G1M2|Richmond BC V6Y2C1|Kelowna BC V1Y1J4|Abbotsford BC V2T1W7|Coquitlam BC V3B7N2|Nanaimo BC V9R5J6|Kamloops BC V2C1A2|Prince George BC V2L3V9|Chilliwack BC V2P8A4|Red Deer AB T4N3T4|Lethbridge AB T1J0P6|Medicine Hat AB T1A0C5|Halifax NS B3J3A5|Sydney NS B1P7B9|Moncton NB E1C1E8|Fredericton NB E3B1B5|Saint John NB E2L4L1|St. John's NL A1C5M2|Charlottetown PE C1A2B7|Whitehorse YT Y1A1C2|Yellowknife NT X1A2N4|Iqaluit NU X0A0H0","New York NY 10001|Los Angeles CA 90012|Chicago IL 60602|Houston TX 77002|Phoenix AZ 85004|Philadelphia PA 19107|San Antonio TX 78205|San Diego CA 92101|Dallas TX 75201|Jacksonville FL 32202|Fort Worth TX 76102|San Jose CA 95113|Austin TX 78701|Charlotte NC 28202|Columbus OH 43215|Indianapolis IN 46204|San Francisco CA 94103|Seattle WA 98101|Denver CO 80202|Oklahoma City OK 73102|Nashville TN 37219|Washington DC 20001|El Paso TX 79901|Las Vegas NV 89101|Boston MA 02108|Detroit MI 48226|Louisville KY 40202|Portland OR 97204|Memphis TN 38103|Baltimore MD 21202|Milwaukee WI 53202|Albuquerque NM 87102|Tucson AZ 85701|Fresno CA 93721|Sacramento CA 95814|Mesa AZ 85201|Atlanta GA 30303|Kansas City MO 64106|Colorado Springs CO 80903|Omaha NE 68102|Raleigh NC 27601|Miami FL 33130|Virginia Beach VA 23451|Long Beach CA 90802|Oakland CA 94612|Minneapolis MN 55401|Bakersfield CA 93301|Tulsa OK 74103|Tampa FL 33602|Arlington TX 76010|Aurora CO 80012|Wichita KS 67202|Cleveland OH 44114|New Orleans LA 70112|Henderson NV 89015|Honolulu HI 96813|Anaheim CA 92805|Orlando FL 32801|Lexington KY 40507|Stockton CA 95202|Riverside CA 92501|Corpus Christi TX 78401|Irvine CA 92606|Santa Ana CA 92701|Cincinnati OH 45202|Newark NJ 07102|Saint Paul MN 55102|Pittsburgh PA 15222|Greensboro NC 27401|Durham NC 27701|Lincoln NE 68508|Jersey City NJ 07302|Plano TX 75074|Anchorage AK 99501|St. Louis MO 63101|Madison WI 53703|Buffalo NY 14202|Boise ID 83702|Salt Lake City UT 84101|Birmingham AL 35203|Little Rock AR 72201|Bridgeport CT 06604|Hartford CT 06103|Wilmington DE 19801|Des Moines IA 50309|Portland ME 04101|Jackson MS 39201|Billings MT 59101|Manchester NH 03101|Fargo ND 58102|Providence RI 02903|Columbia SC 29201|Charleston SC 29401|Sioux Falls SD 57104|Burlington VT 05401|Richmond VA 23219|Charleston WV 25301|Cheyenne WY 82001|Spokane WA 99201|Tacoma WA 98402|Rochester NY 14604|Albany NY 12207|Baton Rouge LA 70802|Knoxville TN 37902|Chattanooga TN 37402|Dayton OH 45402|Toledo OH 43604|Akron OH 44308|Reno NV 89501|Grand Rapids MI 49503|Fort Wayne IN 46802|Boulder CO 80302|Sarasota FL 34236|Fort Lauderdale FL 33301|St. Petersburg FL 33701|West Palm Beach FL 33401|Naples FL 34102|Savannah GA 31401|Greenville SC 29601|Winston-Salem NC 27101|Huntsville AL 35801|Augusta GA 30901|Worcester MA 01608|New Haven CT 06510|Syracuse NY 13202|Tallahassee FL 32301|Chandler AZ 85225|Scottsdale AZ 85251|Gilbert AZ 85296|Glendale AZ 85301|Lubbock TX 79401|Laredo TX 78040|Lafayette LA 70501|Norfolk VA 23510"].map(line=>line.split('|').map(entry=>{
+ const code=entry.slice(entry.lastIndexOf(' ')+1);
+ const label=entry.slice(0,-code.length-1);
+ return {label,code,name:label.slice(0,-3)};
+}).sort((a,b)=>a.label.localeCompare(b.label)));
+function normalizeCity(s:string){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function resolveCity(input:string,country:string){
+ const cities=cityDirectory[country==='CA'?0:1];
+ const key=normalizeCity(input);
+ const alias:Record<string,string>=country==='CA'?{quebec:'quebeccity'}:{nyc:'newyork',la:'losangeles',dc:'washingtondc'};
+ const wanted=Object.hasOwn(alias,key)?alias[key]:key;
+ const matches=cities.filter(c=>normalizeCity(c.label)===wanted||normalizeCity(c.name)===wanted);
+ return matches.length===1?matches[0]:null;
+}
 export default function Home() {
  const [country,setCountry]=useState<'CA'|'US'>('CA');
  const [group,setGroup]=useState('all');
- const [postal,writePostal]=useState('');
+ const [input,writePostal]=useState('');
+ const city=resolveCity(input,country);
+ const postal=city?.code??input.trim();
+ const cities=cityDirectory[country==='CA'?0:1];
  const [locating,setLocating]=useState(false);
  const [locationNote,setLocationNote]=useState('');
  const attempt=useRef(0);
@@ -66,6 +83,9 @@ export default function Home() {
  const market={group,setGroup,country,postal,switchCountry,setPostal,available:!!active?.available};
  useEffect(()=>{
   if(!postal.trim()||/^[a-z]\d[a-z]$/i.test(postal.trim()))return;
+  if(!(country==='CA'?/^[a-z]\d[a-z]\s?\d[a-z]\d$/i:/^\d{5}$/).test(postal)){
+   setCoverage({key,counts:{},total:0,available:false,checked:null,error:'Select a city with its province or state, or enter your full postal or ZIP code.'});return;
+  }
   const controller=new AbortController();
   const id=setTimeout(async()=>{
    try{
@@ -79,7 +99,7 @@ export default function Home() {
   return <main className="min-h-screen bg-[#f6f8ff] text-[#07194d]">
     <header className="bg-[#031550] text-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-xs font-black">
-        <span className="text-[#ffda64]">G SOFTWARE DEVELOPMENTS</span>
+        <a href="https://g-software-developments.grahamrob2120.chatgpt.site/" className="text-[#ffda64]">G SOFTWARE DEVELOPMENTS · G HUB</a>
         <a className="rounded-full bg-gradient-to-b from-[#fff199] to-[#eaa315] px-5 py-2 text-[#07194d]" href="#membership">Join now</a>
       </div>
       <p aria-label="Our oath" className="border-t border-[#ffda52]/40 px-3 py-4 text-center text-[clamp(1.1rem,2.25vw,2rem)] font-black leading-tight tracking-tight">
@@ -104,10 +124,11 @@ export default function Home() {
       </div>
       <div id="coverage" className="mx-auto grid max-w-7xl grid-cols-2 gap-3 bg-[#0733a2] px-4 py-3 sm:grid-cols-[2fr_1fr_1fr]">
         <a href="#verified-offers" onClick={()=>{setGroup('all');document.querySelector<HTMLInputElement>('#verified-offers input[type=search]')?.focus({preventScroll:true})}} className="col-span-2 flex items-center justify-between rounded-full border-2 border-yellow-400 bg-white pl-4 text-sm text-[#324569] sm:col-span-1">Search groceries by name <strong className="rounded-full bg-gradient-to-b from-yellow-100 to-yellow-500 px-4 py-3 text-[#051853]">Search deals</strong></a>
-        <label className="text-xs font-bold">{country==='CA'?'Postal code or city':'ZIP code'}<input className="block w-full rounded-lg bg-white p-2 text-sm text-[#051853]" value={postal} maxLength={14} autoComplete="postal-code" placeholder={country==='CA'?'S4P 3Y2':'10001'} onChange={e=>setPostal(e.target.value)}/></label>
+        <label className="text-xs font-bold">{country==='CA'?'City or postal code':'City or ZIP code'}<input className="block w-full rounded-lg bg-white p-2 text-sm text-[#051853]" list="city-areas" value={input} maxLength={64} autoComplete="off" placeholder={country==='CA'?'Toronto or M5H 2N2':'Chicago or 60602'} onChange={e=>setPostal(e.target.value)}/><datalist id="city-areas">{cities.map(c=><option key={c.code} value={c.label}>{c.code}</option>)}</datalist></label>
         <label className="text-xs font-bold">Shop in<select className="block w-full rounded-lg bg-white p-2 text-sm text-[#051853]" value={country} onChange={e=>switchCountry(e.target.value as 'CA'|'US')}><option value="CA">Canada · CAD</option><option value="US">USA · USD</option></select></label>
         <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
           <button type="button" aria-describedby="location-privacy" onClick={locate} disabled={locating} className="rounded-full bg-yellow-300 px-5 py-2 text-sm font-black text-blue-950 disabled:opacity-70">{locating?'Locating…':'Use my location'}</button>
+          <p className="text-sm font-bold">{city?city.label+' · '+postal+' is a sample area. Enter your own code for neighbourhood prices.':'Choose a city for a sample flyer area or use your own postal or ZIP code.'}</p>
           <p id="location-privacy" className="max-w-2xl">Optional one-time lookup. BigDataCloud receives your rounded location and IP address to find your area and improve its location data. Flipp receives your postal or ZIP code for flyers. You can enter your code manually instead.</p>
           <p role="status" className="font-bold text-yellow-200">{locationNote}</p>
         </div>
@@ -118,7 +139,7 @@ export default function Home() {
       <section aria-labelledby="deals-heading" className="rounded-2xl border-2 border-[#dfa72b] bg-[radial-gradient(ellipse_at_top,#155bea,#031652_65%)] p-4">
         <h2 id="deals-heading" className="text-center font-serif text-3xl font-black italic text-[#ffde74] drop-shadow-md sm:text-5xl">Hottest Deals of the Day</h2>
         <div className="text-center text-xs">
-          <p role="status" className="mt-3 font-bold">{!postal.trim()||/^[a-z]\d[a-z]$/i.test(postal.trim())?'Enter your full postal or ZIP code.':!active?'Checking current flyers…':active.error||((postal.trim().toLowerCase()==='regina'?'Regina sample · S4P 3Y2':postal.toUpperCase())+' · '+active.total+' current listings in our sample'+(active.checked?' · checked '+new Date(active.checked).toLocaleString():'') )}</p>
+          <p role="status" className="mt-3 font-bold">{!postal.trim()||/^[a-z]\d[a-z]$/i.test(postal.trim())?'Enter your full postal or ZIP code.':!active?'Checking current flyers…':active.error||((city?city.label+' · '+postal:postal.toUpperCase())+' · '+active.total+' current listings in our sample'+(active.checked?' · checked '+new Date(active.checked).toLocaleString():'') )}</p>
           <p className="mt-2 text-sm">Flipp uses your area to find advertised prices. Check local availability before travelling.</p>
         </div>
         <div id="food-groups" className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
