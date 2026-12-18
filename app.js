@@ -7,7 +7,29 @@ const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.cla
 function msg(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
 function money(value){return new Intl.NumberFormat(country==='CA'?'en-CA':'en-US',{style:'currency',currency:country==='CA'?'CAD':'USD'}).format(Number(value)||0)}
 function showAuth(){ $('authBox').classList.remove('hidden');$('authBox').scrollIntoView({behavior:'smooth',block:'center'});}
-function updateAuthUI(){ if(!user){privateLoadVersion++;receiptRows=[];$('receiptList').replaceChildren();$('watchList').replaceChildren();renderReceiptSummary()} $('memberArea').classList.toggle('hidden',!user);$('guestCallout').classList.toggle('hidden',!!user);$('accountButton').classList.toggle('hidden',!!user);$('signOut').classList.toggle('hidden',!user);$('authBox').classList.add('hidden');$('userEmail').textContent=user?.email||'';if(user)loadPrivate();}
+let displayedOwner=null, contextVersion=0;
+function clearPrivateData(){
+  contextVersion++;
+  privateLoadVersion++;
+  receiptRows=[];
+  $('receiptList').replaceChildren();
+  $('watchList').replaceChildren();
+  renderReceiptSummary();
+}
+function updateAuthUI(){
+  const owner=user?.id??null;
+  if(displayedOwner!==owner){
+    displayedOwner=owner;
+    clearPrivateData();
+    $('receiptForm').reset();
+    $('watchForm').reset();
+    $('purchaseDate').value=new Date().toLocaleDateString('en-CA');
+    $('savings').value='0';
+    $('password').value='';
+    $('email').value='';
+    msg('');
+  }
+ $('memberArea').classList.toggle('hidden',!user);$('guestCallout').classList.toggle('hidden',!!user);$('accountButton').classList.toggle('hidden',!!user);$('signOut').classList.toggle('hidden',!user);$('authBox').classList.add('hidden');$('userEmail').textContent=user?.email||'';if(user)loadPrivate();}
 function updateMode(next){mode=next;$('authSubmit').textContent=mode==='login'?'Sign in':'Create account';$('loginTab').className='btn '+(mode==='login'?'':'light');$('registerTab').className='btn '+(mode==='register'?'':'light');$('password').autocomplete=mode==='login'?'current-password':'new-password';$('password').minLength=mode==='register'?8:0}
 function openFlyers(){const term=$('searchInput').value.trim();if(term)msg('Search the current flyers for: '+term);window.open('https://flipp.com/','_blank','noopener,noreferrer')}
 function renderGroups(){const root=$('categories');root.replaceChildren();for(const [name,icon] of groups){const card=el('button','card');card.style.textAlign='left';card.append(el('div','emoji',icon),el('h3','',name),el('p','muted','Find current retailer offers'));card.addEventListener('click',()=>{$('searchInput').value=name;document.querySelector('a[href="https://flipp.com/"]').scrollIntoView({behavior:'smooth'})});root.append(card)}}
@@ -15,7 +37,7 @@ async function loadPrivate(){if(!user)return;const version=++privateLoadVersion,
 async function loadReceipts(version=privateLoadVersion,requestUserId=user?.id,requestCountry=country){if(!requestUserId)return;const {data,error}=await supabase.from('receipts').select('id,store_name,total,savings,purchased_at,country_code,image_path').eq('user_id',requestUserId).eq('country_code',requestCountry).order('purchased_at',{ascending:false}).limit(1000);if(version!==privateLoadVersion||requestUserId!==user?.id||requestCountry!==country)return;if(error){msg(error.message,true);return}
  receiptRows=data;renderReceiptSummary();
  const list=$('receiptList');list.replaceChildren();if(!data.length){list.append(el('p','muted','No receipts yet in this country.'));return}
- for(const r of data){const row=el('div','entry');const label=el('div');label.append(el('strong','',r.store_name),el('div','fine',r.purchased_at+' · '+money(r.total)+' total · '+money(r.savings)+' saved'));const actions=el('div','tools');if(r.image_path){const view=el('button','btn light small','View photo');view.addEventListener('click',async()=>{const {data,error}=await supabase.storage.from('receipt-images').createSignedUrl(r.image_path,60);if(error)msg(error.message,true);else window.open(data.signedUrl,'_blank','noopener,noreferrer')});actions.append(view)}const remove=el('button','btn light small','Delete');remove.addEventListener('click',async()=>{if(!confirm('Delete this receipt?'))return;const {error}=await supabase.from('receipts').delete().eq('id',r.id).eq('user_id',user.id);if(error){msg(error.message,true);return}if(r.image_path)await supabase.storage.from('receipt-images').remove([r.image_path]);loadReceipts()});actions.append(remove);row.append(label,actions);list.append(row)}
+ for(const r of data){const row=el('div','entry');const label=el('div');label.append(el('strong','',r.store_name),el('div','fine',r.purchased_at+' · '+money(r.total)+' total · '+money(r.savings)+' saved'));const actions=el('div','tools');if(r.image_path){const view=el('button','btn light small','View photo');view.addEventListener('click',async()=>{const {data,error}=await supabase.storage.from('receipt-images').createSignedUrl(r.image_path,60);if(version!==privateLoadVersion)return;if(error)msg(error.message,true);else window.open(data.signedUrl,'_blank','noopener,noreferrer')});actions.append(view)}const remove=el('button','btn light small','Delete');remove.addEventListener('click',async()=>{if(!confirm('Delete this receipt?'))return;const {error}=await supabase.from('receipts').delete().eq('id',r.id).eq('user_id',user.id);if(error){msg(error.message,true);return}if(r.image_path)await supabase.storage.from('receipt-images').remove([r.image_path]);loadReceipts()});actions.append(remove);row.append(label,actions);list.append(row)}
 }
 function renderReceiptSummary(){const year=Number($('receiptYear').value);const rows=receiptRows.filter(r=>Number(r.purchased_at.slice(0,4))===year);$('count').textContent=String(rows.length);$('spent').textContent=money(rows.reduce((s,r)=>s+Number(r.total),0));$('saved').textContent=money(rows.reduce((s,r)=>s+Number(r.savings),0))}
 $('receiptYear').addEventListener('change',renderReceiptSummary);
@@ -30,11 +52,17 @@ $('authForm').addEventListener('submit',async e=>{e.preventDefault();const email
 $('resetPassword').addEventListener('click',async()=>{const email=$('email').value.trim();if(!email){msg('Enter your email address first.',true);return}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});msg(error?error.message:'If an account exists, a password reset email will be sent.',!!error)});
 supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){const password=prompt('Enter a new password (at least 8 characters)');if(password&&password.length>=8)supabase.auth.updateUser({password}).then(({error})=>msg(error?error.message:'Password updated.',!!error));else if(password)msg('Password must be at least 8 characters.',true)}});
 $('signOut').addEventListener('click',async()=>{const {error}=await supabase.auth.signOut();if(error){msg(error.message,true);return}user=null;updateAuthUI();msg('Signed out.')});
-$('country').addEventListener('change',()=>{country=$('country').value;if(user)loadPrivate();else privateLoadVersion++;msg(country==='CA'?'Showing Canadian records in CAD.':'Showing US records in USD.')});
+$('country').addEventListener('change',()=>{country=$('country').value;clearPrivateData();if(user)loadPrivate();msg(country==='CA'?'Showing Canadian records in CAD.':'Showing US records in USD.')});
 $('searchButton').addEventListener('click',()=>openFlyers());$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')openFlyers()});
 $('receiptForm').addEventListener('submit',async e=>{e.preventDefault();if(!user){showAuth();return}const store=$('store').value.trim(),total=Number($('total').value),savings=Number($('savings').value),purchased_at=$('purchaseDate').value;if(!store||!purchased_at||!Number.isFinite(total)||total<0||!Number.isFinite(savings)||savings<0){msg('Check the receipt fields.',true);return}
- const submit=$('receiptForm').querySelector('button[type=submit]');submit.disabled=true;let image_path=null;const file=$('receiptImage').files[0];if(file){if(file.size>5242880||!['image/jpeg','image/png','image/webp'].includes(file.type)){msg('Receipt image must be JPG, PNG or WebP under 5 MB.',true);submit.disabled=false;return}const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];image_path=user.id+'/'+crypto.randomUUID()+'.'+ext;const uploaded=await supabase.storage.from('receipt-images').upload(image_path,file,{contentType:file.type,upsert:false});if(uploaded.error){msg(uploaded.error.message,true);submit.disabled=false;return}}const {error}=await supabase.from('receipts').insert({user_id:user.id,store_name:store,total,savings,purchased_at,country_code:country,image_path});submit.disabled=false;if(error){if(image_path)await supabase.storage.from('receipt-images').remove([image_path]);msg(error.message,true)}else{$('receiptForm').reset();$('purchaseDate').value=new Date().toLocaleDateString('en-CA');$('savings').value='0';msg('Receipt saved to your private account.');loadReceipts()}});
-$('watchForm').addEventListener('submit',async e=>{e.preventDefault();if(!user){showAuth();return}const term=$('watchTerm').value.trim().toLowerCase();if(term.length<2)return;const {error}=await supabase.from('saved_searches').insert({user_id:user.id,term,country_code:country});if(error)msg(error.code==='23505'?'That item is already on your list.':error.message,error.code!=='23505');else{$('watchTerm').value='';msg('Item saved to your watchlist.');loadWatches()}});
+ const owner=user.id, region=country, started=contextVersion;
+ const submit=$('receiptForm').querySelector('button[type=submit]');submit.disabled=true;let image_path=null;const file=$('receiptImage').files[0];if(file){if(file.size>5242880||!['image/jpeg','image/png','image/webp'].includes(file.type)){msg('Receipt image must be JPG, PNG or WebP under 5 MB.',true);submit.disabled=false;return}const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];image_path=owner+'/'+crypto.randomUUID()+'.'+ext;const uploaded=await supabase.storage.from('receipt-images').upload(image_path,file,{contentType:file.type,upsert:false});if(started!==contextVersion){
+   submit.disabled=false;
+   if(!uploaded.error&&user?.id===owner)await supabase.storage.from('receipt-images').remove([image_path]);
+   return;
+ }
+ if(uploaded.error){msg(uploaded.error.message,true);submit.disabled=false;return}}const {error}=await supabase.from('receipts').insert({user_id:owner,store_name:store,total,savings,purchased_at,country_code:region,image_path});submit.disabled=false;if(started!==contextVersion)return;if(error){if(image_path)await supabase.storage.from('receipt-images').remove([image_path]);msg(error.message,true)}else{$('receiptForm').reset();$('purchaseDate').value=new Date().toLocaleDateString('en-CA');$('savings').value='0';msg('Receipt saved to your private account.');loadReceipts()}});
+$('watchForm').addEventListener('submit',async e=>{e.preventDefault();if(!user){showAuth();return}const started=contextVersion;const term=$('watchTerm').value.trim().toLowerCase();if(term.length<2)return;const {error}=await supabase.from('saved_searches').insert({user_id:user.id,term,country_code:country});if(started!==contextVersion)return;if(error)msg(error.code==='23505'?'That item is already on your list.':error.message,error.code!=='23505');else{$('watchTerm').value='';msg('Item saved to your watchlist.');loadWatches()}});
 $('year').textContent=String(new Date().getFullYear());$('purchaseDate').value=new Date().toLocaleDateString('en-CA');renderGroups();updateMode('login');
-supabase.auth.onAuthStateChange((_event,session)=>{const next=session?.user||null;if(user?.id===next?.id)return;user=next;queueMicrotask(updateAuthUI)});
+supabase.auth.onAuthStateChange((_event,session)=>{const next=session?.user||null;if(user?.id===next?.id)return;user=next;updateAuthUI()});
 const {data:{user:currentUser},error:initError}=await supabase.auth.getUser();if(initError&&initError.name!=='AuthSessionMissingError')msg(initError.message,true);user=currentUser||null;updateAuthUI();
