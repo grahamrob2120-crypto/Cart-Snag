@@ -99,7 +99,7 @@ export default function Home() {
   return <main className="min-h-screen bg-[#f6f8ff] text-[#07194d]">
     <header className="bg-[#031550] text-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-xs font-black">
-        <a href="https://g-software-developments.grahamrob2120.chatgpt.site/" className="text-[#ffda64]">G SOFTWARE DEVELOPMENTS · G HUB</a>
+        <a href="https://g-software.ca/" className="text-[#ffda64]">G SOFTWARE DEVELOPMENTS · G HUB</a>
         <a className="rounded-full bg-gradient-to-b from-[#fff199] to-[#eaa315] px-5 py-2 text-[#07194d]" href="#membership">Join now</a>
       </div>
       <p aria-label="Our oath" className="border-t border-[#ffda52]/40 px-3 py-4 text-center text-[clamp(1.1rem,2.25vw,2rem)] font-black leading-tight tracking-tight">
