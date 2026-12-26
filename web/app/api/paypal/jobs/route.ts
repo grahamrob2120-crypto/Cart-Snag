@@ -1,9 +1,14 @@
 import {merchant} from '../../../../lib/g-billing';
 export const maxDuration=60;
-const origin='https://grahamrob2120-crypto.github.io';
-const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'OPTIONS,POST','Cache-Control':'no-store'};
-export function OPTIONS(){return new Response(null,{status:204,headers})}
+const legacy='https://grahamrob2120-crypto.github.io';
+const current='https://lead.g-software.ca';
+function cors(request:Request){
+ const origin=request.headers.get('origin')===legacy?legacy:current;
+return {Vary:'Origin','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'OPTIONS,POST','Cache-Control':'no-store'};
+}
+export function OPTIONS(request:Request){return new Response(null,{status:204,headers:cors(request)})}
 export async function POST(request:Request){
+ const headers=cors(request);
  const reply=(data:object,status=200)=>Response.json(data,{status,headers});
  const auth=request.headers.get('authorization');
  if(!auth?.startsWith('Bearer '))return reply({error:'Sign in first'},401);
@@ -32,7 +37,7 @@ export async function POST(request:Request){
   const api=await merchant();
   const root='/v2/checkout/orders';
   if(action==='create'){
-   const back=origin+'/Lead-pro/?job='+id;
+   const back=(request.headers.get('origin')===legacy?legacy+'/Lead-pro/':current+'/')+'?job='+id;
    const o=row.order_id?await api(root+'/'+row.order_id):await api(root,{intent:'CAPTURE',
     purchase_units:[{reference_id:id,custom_id:id,description:'Lead Pro – one job post',amount:{currency_code:'CAD',value:'2.99'}}],
     payment_source:{paypal:{experience_context:{user_action:'PAY_NOW',shipping_preference:'NO_SHIPPING',return_url:back,cancel_url:back+'&cancel=1'}}}},id);
