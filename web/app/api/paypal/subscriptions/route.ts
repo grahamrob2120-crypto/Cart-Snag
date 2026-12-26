@@ -30,7 +30,7 @@ export async function POST(request:Request){
   const api=await merchant();
   const details=await api('/v1/billing/plans/'+encodeURIComponent(plan));
   if(details.id!==plan||details.product_id!==(meet?'GSOFTWARE-MEETMARKET':'GSOFTWARE-CARTSNAG')||!matches(details,item))return reply('Membership terms unavailable',503);
-  const origin=meet?'https://grahamrob2120-crypto.github.io/Meet-market/':'https://cart-snag-preview.vercel.app/membership/';
+  const origin=meet?'https://meet.g-software.ca/':'https://cart.g-software.ca/membership/';
   const existing=await record(item,user,'','lookup');
   if(existing&&(existing.status!=='pending'||!/^I-[A-Z0-9]+$/.test(existing.paypal_subscription_id)))return reply('An existing membership requires review',409);
   const requestId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user+':'+plan)))).map(n=>n.toString(16).padStart(2,'0')).join('').slice(0,36);
