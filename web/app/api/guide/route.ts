@@ -19,6 +19,31 @@ function page(content:string,status=200){
 }
 const home='<p><a href="?">Return to the guide</a></p>';
 function ref(session:string){return sku+'-'+createHash('sha256').update(session).digest('hex')}
+const affiliateId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+function checkoutRef(req:Request,session:string){
+ const code=(req.headers.get('cookie')||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('__Host-hubref='))?.slice('__Host-hubref='.length)||'';
+ return ref(session)+(affiliateId.test(code)?'.'+code:'');
+}
+function boundRef(value:unknown,session:string){
+ if(typeof value!=='string')return false;
+ const prefix=ref(session);
+ return value===prefix||(value.startsWith(prefix+'.')&&affiliateId.test(value.slice(prefix.length+1)));
+}
+async function recordReferral(customId:string,id:string,captureId:string){
+ const code=customId.split('.')[1];
+ if(!code||!affiliateId.test(code))return;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const r=await fetch('https://cymrqyxknfocewznwpcn.supabase.co/rest/v1/rpc/hub_confirm_guide_sale',{
+    method:'POST',cache:'no-store',signal:AbortSignal.timeout(2500),
+    headers:{'Content-Type':'application/json',apikey:'sb_publishable_DyjUfhmrSzg3nGe06OV8Rw_lwmHV4hA'},
+    body:JSON.stringify({p_key:process.env.GUIDE_SALE_WRITE,p_code:code,p_order:id,p_capture:captureId})
+   });
+   if(r.ok)return;
+  }catch{ /* Retry the same unique capture without repeating payment. */ }
+ }
+ console.error('Guide referral requires merchant reconciliation',id);
+}
 function price(a:any){return a?.currency_code===amount.currency_code&&a?.value===amount.value}
 function sessionFor(req:Request,id:string){return (req.headers.get('cookie')||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('__Host-guide'+id+'='))?.split('=')[1]||''}
 export async function POST(req:Request){
@@ -31,7 +56,7 @@ export async function POST(req:Request){
   pdf();
   const session=randomBytes(24).toString('hex');
   const api=await merchant();
-  const order=await api('/v2/checkout/orders',{intent:'CAPTURE',purchase_units:[{reference_id:sku,custom_id:ref(session),description:title,amount}],payment_source:{paypal:{experience_context:{shipping_preference:'NO_SHIPPING',user_action:'PAY_NOW',return_url:origin+path+'?approved=1',cancel_url:origin+path+'?cancelled=1'}}}},session.slice(0,32));
+  const order=await api('/v2/checkout/orders',{intent:'CAPTURE',purchase_units:[{reference_id:sku,custom_id:checkoutRef(req,session),description:title,amount}],payment_source:{paypal:{experience_context:{shipping_preference:'NO_SHIPPING',user_action:'PAY_NOW',return_url:origin+path+'?approved=1',cancel_url:origin+path+'?cancelled=1'}}}},session.slice(0,32));
   const link=new URL(order.links.find((l:any)=>['payer-action','approve'].includes(l.rel)).href);
   if(link.origin!=='https://www.paypal.com'||!valid(order.id))throw Error('approval');
   return new Response(null,{status:303,headers:{...headers,Location:link.href,'Set-Cookie':'__Host-guide'+order.id+'='+session+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400'}})
@@ -45,7 +70,7 @@ async function finish(req:Request,capture:boolean){
  try{
   const file=pdf(),api=await merchant(),path='/v2/checkout/orders/'+id;
   let order=await api(path);
-  const matches=(o:any)=>o?.id===id&&o.intent==='CAPTURE'&&o.purchase_units?.length===1&&o.purchase_units[0].reference_id===sku&&o.purchase_units[0].custom_id===ref(session)&&price(o.purchase_units[0].amount);
+  const matches=(o:any)=>o?.id===id&&o.intent==='CAPTURE'&&o.purchase_units?.length===1&&o.purchase_units[0].reference_id===sku&&boundRef(o.purchase_units[0].custom_id,session)&&price(o.purchase_units[0].amount);
   if(!matches(order))return page('Order mismatch. Download blocked.',403);
   if(capture&&order.status==='APPROVED'){
    await api(path+'/capture',{},'guide-'+id);
@@ -53,6 +78,7 @@ async function finish(req:Request,capture:boolean){
   }
   const caps=order?.purchase_units?.[0]?.payments?.captures;
   if(!matches(order)||order.status!=='COMPLETED'||caps?.length!==1||caps[0].status!=='COMPLETED'||!caps[0].id||!price(caps[0].amount))return page('<p>Payment has not been confirmed. Check again before placing another order.</p>'+retry,409);
+  await recordReferral(order.purchase_units[0].custom_id,id,caps[0].id);
   if(capture)return page('<strong>Payment confirmed · CAD $45.87</strong><p>Your download is ready. Save a copy now. You can download again in this browser for 24 hours from checkout.</p><a class="buy" href="?download=1&amp;token='+id+'">Download the 24-page PDF</a>');
   return new Response(new Uint8Array(file),{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="Construction-Business-Startup-Guide.pdf"'}})
  }catch{return page('<p>Verification was interrupted. Retry this order before paying again.</p>'+retry,503)}
