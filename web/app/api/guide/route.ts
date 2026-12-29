@@ -5,7 +5,7 @@ export const dynamic='force-dynamic';
 export const maxDuration=60;
 const sku='G-CONSTRUCTION-01',amount={value:'45.87',currency_code:'CAD'},title='Construction Business Startup Guide';
 const allowed=['https://g-software.ca','https://cart.g-software.ca'];
-const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src https://g-software.ca; frame-ancestors 'none'; base-uri 'none'"};
+const headers={'Cache-Control':'private, no-store','Referrer-Policy':'same-origin','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src https://g-software.ca; frame-ancestors 'none'; base-uri 'none'"};
 function pdf(){
  const data=Buffer.from(asset,'base64'),key=Buffer.from(process.env.G_CONSTRUCTION_KEY||'','hex');
  const dec=createDecipheriv('aes-256-gcm',key,data.subarray(0,12));
